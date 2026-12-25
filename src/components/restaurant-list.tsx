@@ -485,12 +485,9 @@ export default function RestaurantList({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
         {sortedRestaurants.map((restaurant) => {
-          const photos = restaurant.metadata?.photos || [];
-          const firstPhoto = photos.length > 0 ? photos[0] : null;
-          const imageWithCacheBust =
-            firstPhoto && refreshTimestamp
-              ? `${firstPhoto}${firstPhoto.includes('?') ? '&' : '?'}v=${refreshTimestamp}`
-              : firstPhoto;
+          const proxyPhotoUrl = `/api/restaurants/${restaurant.id}/photo${
+            refreshTimestamp ? `?v=${refreshTimestamp}` : ''
+          }`;
           const address = getDisplayAddress(restaurant);
 
           return (
@@ -502,15 +499,15 @@ export default function RestaurantList({
             >
               {/* Photo Header */}
               <div className="relative aspect-[16/10] w-full bg-zinc-900 overflow-hidden">
-                {imageWithCacheBust && !failedImages[restaurant.id] ? (
+                {!failedImages[restaurant.id] ? (
                   <Image
-                    src={imageWithCacheBust}
+                    src={proxyPhotoUrl}
                     alt={restaurant.name}
                     fill
                     className="object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     key={`${restaurant.id}-${refreshTimestamp || 'default'}`}
-                    unoptimized={imageWithCacheBust.includes('v=')}
+                    unoptimized
                     onError={() =>
                       setFailedImages((prev) => ({ ...prev, [restaurant.id]: true }))
                     }

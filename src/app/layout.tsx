@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/context/user-context";
 import { ToastProvider } from "@/context/toast-context";
 import SessionProvider from "@/components/session-provider";
+import PwaProvider from "@/components/pwa-provider";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import AnalyticsProvider from '@/components/analytics-provider';
@@ -30,9 +31,34 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600", "700"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#09090d",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: "PeerRank — Cinema & Dining Leaderboard",
   description: "Your friends-weighted guide to movies, TV series, and restaurants.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "PeerRank",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export default function RootLayout({
@@ -97,9 +123,11 @@ export default function RootLayout({
         <SessionProvider>
           <UserProvider>
             <ToastProvider>
-              <AnalyticsProvider>
-                {children}
-              </AnalyticsProvider>
+              <PwaProvider>
+                <AnalyticsProvider>
+                  {children}
+                </AnalyticsProvider>
+              </PwaProvider>
             </ToastProvider>
           </UserProvider>
         </SessionProvider>

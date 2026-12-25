@@ -21,12 +21,12 @@ export default withAuth(
     callbacks: {
       authorized: ({ token, req }) => {
         const { pathname } = req.nextUrl;
-        
+
         // Allow read-only access to main page
         if (pathname === '/') {
           return true;
         }
-        
+
         // Protect all other routes - require authentication
         return !!token;
       },
@@ -35,16 +35,8 @@ export default withAuth(
 );
 
 export const config = {
-  // Matcher to protect routes except for API, login, register, static files, and main page
+  // Exclude API routes, auth pages, Next static/image assets, and PWA manifest/SW/icons
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes - we'll handle auth there individually)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - login, register (auth pages)
-     */
-    '/((?!api|login|register|_next/static|_next/image|favicon.ico).*)',
+    '/((?!api|login|register|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons/|.*\\.png$|.*\\.svg$).*)',
   ],
-}; 
+};

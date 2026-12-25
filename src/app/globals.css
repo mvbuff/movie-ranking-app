@@ -31,8 +31,10 @@ body {
   color: #f4f4f8;
   font-family: var(--font-sans);
   min-height: 100vh;
+  padding-bottom: env(safe-area-inset-bottom);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
 }
 

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useUser } from '@/context/user-context';
+import { usePwaInstall } from '@/components/pwa-provider';
 import { useClickOutside } from '@/hooks/useClickOutside';
 import {
   Clapperboard,
@@ -18,6 +19,7 @@ import {
   LogIn,
   UserPlus,
   ChevronDown,
+  Download,
 } from 'lucide-react';
 
 interface AppNavbarProps {
@@ -32,6 +34,7 @@ export default function AppNavbar({
   const pathname = usePathname();
   const { status } = useSession();
   const { currentUser, isAdmin } = useUser();
+  const { canInstall, promptInstall } = usePwaInstall();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const menuRef = useClickOutside<HTMLDivElement>({
@@ -66,7 +69,7 @@ export default function AppNavbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#09090d]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#09090d]/85 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="h-16 flex items-center justify-between gap-3">
           {/* Brand Wordmark */}
@@ -104,6 +107,17 @@ export default function AppNavbar({
 
           {/* Right Controls */}
           <div className="flex items-center gap-2">
+            {canInstall && (
+              <button
+                onClick={promptInstall}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                title="Install PeerRank App"
+              >
+                <Download size={14} className="shrink-0" />
+                <span className="hidden sm:inline">Install</span>
+              </button>
+            )}
+
             {onOpenContributions && (
               <button
                 onClick={onOpenContributions}
