@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { useSession, signIn, signOut } from 'next-auth/react';
+import { useSession, signIn } from 'next-auth/react';
 import Link from 'next/link';
+import AppNavbar from '@/components/app-navbar';
 import MovieList from '@/components/movie-list';
 import MovieSearch from '@/components/movie-search';
 import FilterControls from '@/components/filter-controls';
@@ -10,30 +11,39 @@ import FriendList from '@/components/friend-list';
 import ReviewSearchResults from '@/components/review-search-results';
 import ActivityFeedPopup from '@/components/activity-feed-popup';
 import ContributionPopup from '@/components/contribution-popup';
+import { CalculateScoresButton } from '@/components/score-components';
 import { useUser } from '@/context/user-context';
-import { calculateUserAggregateScores } from '@/app/actions';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Sliders, Plus, X, LogIn, UserPlus } from 'lucide-react';
 
 type Category = 'MOVIE' | 'SERIES' | 'DOCUMENTARY';
 type FilterCategory = Category | 'ALL' | 'WATCHLIST' | 'YET_TO_RATE';
 
 export default function Home() {
   const { status: sessionStatus } = useSession();
-  const { currentUser, isAdmin } = useUser();
+  const { currentUser } = useUser();
   const [refreshTimestamp, setRefreshTimestamp] = useState<number | null>(null);
   const [activeCategory, setActiveCategory] = useState<FilterCategory>('ALL');
   const [scoreThreshold, setScoreThreshold] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [reviewSearchTerm, setReviewSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<'aggregateScore' | 'currentUserRating' | 'title' | 'addedDate' | 'addedDateThenScore' | 'releaseYearThenScore' | 'mostFeedback'>('addedDateThenScore');
-  const [isMoviesFullWidth, setIsMoviesFullWidth] = useState(true);
+  const [sortBy, setSortBy] = useState<
+    | 'aggregateScore'
+    | 'currentUserRating'
+    | 'title'
+    | 'addedDate'
+    | 'addedDateThenScore'
+    | 'releaseYearThenScore'
+    | 'mostFeedback'
+  >('addedDateThenScore');
+
   const [showActivityPopup, setShowActivityPopup] = useState(false);
   const [showContributionPopup, setShowContributionPopup] = useState(false);
+  const [showFriendWeights, setShowFriendWeights] = useState(false);
+  const [showAddSearch, setShowAddSearch] = useState(false);
 
-  // Use ref to prevent auto-calculation from running multiple times
   const autoCalculationRef = useRef<{ hasRun: boolean; lastUserId: string | null }>({
     hasRun: false,
-    lastUserId: null
+    lastUserId: null,
   });
 
   const isAuthenticated = sessionStatus === 'authenticated';
@@ -43,17 +53,16 @@ export default function Home() {
     setRefreshTimestamp(Date.now());
   }, []);
 
-  // Auto-calculate when page loads for authenticated users (improved logic)
   useEffect(() => {
     if (isAuthenticated && currentUser && !isLoading) {
-      // Only run auto-calculation once per user session, not on every refresh
-      const shouldRunAutoCalculation = 
-        !autoCalculationRef.current.hasRun || 
+      const shouldRunAutoCalculation =
+        !autoCalculationRef.current.hasRun ||
         autoCalculationRef.current.lastUserId !== currentUser.id;
 
       if (shouldRunAutoCalculation) {
         const autoCalculate = async () => {
           try {
+            const { calculateUserAggregateScores } = await import('@/app/actions');
             await calculateUserAggregateScores(currentUser.id);
             autoCalculationRef.current.hasRun = true;
             autoCalculationRef.current.lastUserId = currentUser.id;
@@ -63,225 +72,162 @@ export default function Home() {
           }
         };
 
-        // Small delay to ensure user context is ready
         const timeoutId = setTimeout(autoCalculate, 100);
         return () => clearTimeout(timeoutId);
       }
     }
-  }, [isAuthenticated, isLoading, currentUser]); // Added currentUser back to dependencies
+  }, [isAuthenticated, isLoading, currentUser]);
 
   if (isLoading) {
     return (
-      <main className="min-h-screen p-4 sm:p-8 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
+      <main className="min-h-screen bg-cinema-atmosphere flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <div className="animate-spin rounded-full h-10 w-10 border-2 border-amber-400/20 border-t-amber-400 mx-auto" />
+          <p className="text-sm text-zinc-400 tracking-wide">Loading Cinema...</p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen p-4 sm:p-8">
-      <div className="text-center mb-10">
-        <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-gray-900">
-          Movie Ranking
-        </h1>
-        <p className="mt-4 max-w-2xl mx-auto text-lg text-gray-500">
-          Your personalized movie and series leaderboard.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3 justify-center">
-          <Link 
-            href="/food"
-            className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
-          >
-            🍽️ Restaurant Ranking (Beta)
-          </Link>
-          <Link 
-            href="/forum"
-            className="inline-flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
-          >
-            💬 Discussion Forum
-          </Link>
-          <button
-            onClick={() => setShowContributionPopup(true)}
-            className="inline-flex items-center px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-medium"
-          >
-            📊 Contribution
-          </button>
-        </div>
-        {!isAuthenticated && !isLoading && (
-          <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg max-w-md mx-auto">
-            <p className="text-blue-800 mb-3">
-              You&apos;re viewing in read-only mode. 
+    <div className="min-h-screen bg-cinema-atmosphere">
+      <AppNavbar
+        onOpenActivity={() => setShowActivityPopup(true)}
+        onOpenContributions={() => setShowContributionPopup(true)}
+      />
+
+      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-16 space-y-6">
+        {/* Editorial Hero Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-amber-400/90 font-semibold mb-1.5">
+              Personal Cinema Guide
             </p>
-            <div className="flex gap-2 justify-center">
+            <h1 className="font-display text-4xl sm:text-5xl text-zinc-50 tracking-tight leading-[1.05]">
+              What your circle <span className="italic text-amber-300">actually</span> loves.
+            </h1>
+            <p className="mt-2 text-sm sm:text-base text-zinc-400 max-w-2xl">
+              Weighted rankings across movies, series, and documentaries — tuned to the friends
+              whose taste matches yours.
+            </p>
+          </div>
+
+          {/* Primary Action Bar */}
+          {isAuthenticated ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                onClick={() => {
+                  setShowAddSearch((prev) => !prev);
+                  if (!showAddSearch) setShowFriendWeights(false);
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
+                  showAddSearch
+                    ? 'bg-white/[0.1] text-zinc-100 border-white/20'
+                    : 'bg-amber-500 hover:bg-amber-400 text-zinc-950 border-amber-400 shadow-lg shadow-amber-500/20'
+                }`}
+              >
+                {showAddSearch ? <X size={16} /> : <Plus size={16} />}
+                <span>{showAddSearch ? 'Close Search' : 'Add Movie / Series'}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowFriendWeights((prev) => !prev);
+                  if (!showFriendWeights) setShowAddSearch(false);
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all cursor-pointer ${
+                  showFriendWeights
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-400/40'
+                    : 'bg-white/[0.05] hover:bg-white/[0.09] text-zinc-200 border-white/[0.09]'
+                }`}
+              >
+                <Sliders size={15} />
+                <span>Friend Weights</span>
+              </button>
+
+              <CalculateScoresButton
+                onCalculationComplete={triggerDataRefresh}
+                compact={true}
+              />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 glass-panel px-4 py-3 rounded-2xl">
+              <span className="text-xs sm:text-sm text-zinc-400 mr-1">Read-only preview</span>
               <button
                 onClick={() => signIn()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-medium"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-colors cursor-pointer"
               >
-                Sign In
+                <LogIn size={14} /> Sign In
               </button>
               <Link
                 href="/register"
-                className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 text-sm font-medium"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/[0.07] hover:bg-white/[0.12] text-zinc-100 border border-white/[0.08] transition-colors"
               >
-                Sign Up
+                <UserPlus size={14} /> Sign Up
               </Link>
             </div>
+          )}
+        </div>
+
+        {/* Collapsible TMDB Add Search Panel */}
+        {isAuthenticated && showAddSearch && (
+          <div className="animate-fade-in-down">
+            <MovieSearch onItemAdded={triggerDataRefresh} />
           </div>
         )}
-      </div>
 
-      {/* Mobile User Controls - Only visible on mobile */}
-      {isAuthenticated && (
-        <div className="lg:hidden mb-6 p-4 bg-gray-50 rounded-lg shadow-sm border">
-          <div className="flex flex-col gap-4">
-            <div className="flex-grow">
-              {currentUser && <p className="text-sm text-gray-500">Acting as: <span className="font-bold">{currentUser.name}</span></p>}
-            </div>
-            <div className="flex gap-2">
-              {isAdmin && (
-                <Link href="/admin" className="flex-1 px-3 py-2 text-sm font-medium text-white bg-gray-600 rounded-md hover:bg-gray-700 text-center">
-                  Admin Panel
-                </Link>
-              )}
-              <button
-                onClick={() => signOut()}
-                className="flex-1 px-3 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 text-center"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column - Controls & Filters */}
-        <div className="lg:col-span-2 space-y-8">
-          {isAuthenticated && (
-            <>
-              <MovieSearch onItemAdded={triggerDataRefresh} />
-            </>
-          )}
-          
-          <FilterControls
-            activeCategory={activeCategory}
-            onCategoryChange={setActiveCategory}
-            scoreThreshold={scoreThreshold}
-            onScoreThresholdChange={setScoreThreshold}
-            searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
-            reviewSearchTerm={reviewSearchTerm}
-            onReviewSearchChange={setReviewSearchTerm}
-            sortBy={sortBy}
-            onSortChange={setSortBy}
-            readOnlyMode={!isAuthenticated}
-            setShowActivityPopup={setShowActivityPopup}
+        {/* Collapsible Friend Weights Drawer */}
+        {isAuthenticated && showFriendWeights && (
+          <FriendList
+            onCalculationComplete={triggerDataRefresh}
+            onClose={() => setShowFriendWeights(false)}
           />
+        )}
 
-          {/* Review Search Results - Show when there's a search term */}
-          {reviewSearchTerm.trim() && (
-            <div className="mt-12">
-              <ReviewSearchResults searchTerm={reviewSearchTerm} />
-            </div>
-          )}
+        {/* Unified Filter & Discovery Bar */}
+        <FilterControls
+          activeCategory={activeCategory}
+          onCategoryChange={setActiveCategory}
+          scoreThreshold={scoreThreshold}
+          onScoreThresholdChange={setScoreThreshold}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          reviewSearchTerm={reviewSearchTerm}
+          onReviewSearchChange={setReviewSearchTerm}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          readOnlyMode={!isAuthenticated}
+          setShowActivityPopup={setShowActivityPopup}
+        />
 
-          {/* Movie List - Only show here if NOT in full-width mode */}
-          {!isMoviesFullWidth && (
-            <div className="mt-12">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold text-gray-900">Your Movie Rankings</h2>
-                <button
-                  onClick={() => setIsMoviesFullWidth(true)}
-                  className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm"
-                  title="Expand movies to full width"
-                >
-                  <Maximize2 size={16} />
-                  Full Width
-                </button>
-              </div>
-              <MovieList 
-                calculationTimestamp={refreshTimestamp}
-                categoryFilter={activeCategory}
-                scoreThreshold={scoreThreshold}
-                searchTerm={searchTerm}
-                sortBy={sortBy}
-                readOnlyMode={!isAuthenticated}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Right Column - Sidebar */}
-        <div className="space-y-6">
-          {isAuthenticated && (
-            <>
-              {/* Desktop User Controls - Hidden on mobile */}
-              <div className="hidden lg:block p-4 bg-gray-50 rounded-lg shadow-sm border">
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-                  <div className="flex-grow">
-                    {currentUser && <p className="text-sm text-gray-500">Acting as: <span className="font-bold">{currentUser.name}</span></p>}
-                  </div>
-                  <div className="flex flex-col items-stretch gap-2 flex-shrink-0">
-                    {isAdmin && (
-                      <Link href="/admin" className="px-3 py-2 text-sm font-medium text-white bg-gray-600 rounded-md hover:bg-gray-700 w-full text-center">
-                        Admin Panel
-                      </Link>
-                    )}
-                    <button
-                      onClick={() => signOut()}
-                      className="px-3 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 w-full text-center"
-                    >
-                      Logout
-                    </button>
-                  </div>
-                </div>
-              </div>
-              
-              <FriendList onCalculationComplete={triggerDataRefresh} />
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Full-Width Movie List - Show when in full-width mode */}
-      {isMoviesFullWidth && (
-        <div className="mt-8">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-2xl font-bold text-gray-900">Your Movie Rankings</h2>
-            <button
-              onClick={() => setIsMoviesFullWidth(false)}
-              className="flex items-center gap-2 px-3 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors text-sm"
-              title="Minimize movies"
-            >
-              <Minimize2 size={16} />
-              Minimize
-            </button>
+        {/* Review Search Results */}
+        {reviewSearchTerm.trim() && (
+          <div className="pt-2">
+            <ReviewSearchResults searchTerm={reviewSearchTerm} />
           </div>
-          <MovieList 
-            calculationTimestamp={refreshTimestamp}
-            categoryFilter={activeCategory}
-            scoreThreshold={scoreThreshold}
-            searchTerm={searchTerm}
-            sortBy={sortBy}
-            readOnlyMode={!isAuthenticated}
-          />
-        </div>
-      )}
+        )}
 
-      {/* Activity Feed Popup */}
-      <ActivityFeedPopup 
+        {/* Full-Width Cinema Poster Grid */}
+        <MovieList
+          calculationTimestamp={refreshTimestamp}
+          categoryFilter={activeCategory}
+          scoreThreshold={scoreThreshold}
+          searchTerm={searchTerm}
+          sortBy={sortBy}
+          readOnlyMode={!isAuthenticated}
+        />
+      </main>
+
+      {/* Modals */}
+      <ActivityFeedPopup
         isOpen={showActivityPopup}
-        onClose={() => setShowActivityPopup(false)} 
+        onClose={() => setShowActivityPopup(false)}
       />
 
-      {/* Contribution Popup */}
-      <ContributionPopup 
+      <ContributionPopup
         isOpen={showContributionPopup}
-        onClose={() => setShowContributionPopup(false)} 
+        onClose={() => setShowContributionPopup(false)}
       />
-    </main>
+    </div>
   );
 }

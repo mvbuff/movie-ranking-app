@@ -5,17 +5,33 @@ import { useUser } from '@/context/user-context';
 import CustomRatingInput from './custom-rating';
 import Image from 'next/image';
 import { Scorecard } from './score-components';
-import { Info, Star, MessageSquare, Eye, Share2, Trash2 } from 'lucide-react';
+import {
+  Info,
+  Star,
+  MessageSquare,
+  Bookmark,
+  Share2,
+  Trash2,
+  Film,
+  Sparkles,
+  AlertTriangle,
+} from 'lucide-react';
 import ReviewsModal from './reviews-modal';
 import AddReviewModal from './add-review-modal';
 import { getRatingDisplay } from '@/lib/rating-system';
 import { useToast } from '@/context/toast-context';
 import MovieTitleLink from './movie-title-link';
 
-// Manually define types to avoid server/client type mismatches
 export type Category = 'MOVIE' | 'SERIES' | 'DOCUMENTARY';
 type FilterCategory = Category | 'ALL' | 'WATCHLIST' | 'YET_TO_RATE';
-type SortKey = 'aggregateScore' | 'currentUserRating' | 'title' | 'addedDate' | 'addedDateThenScore' | 'releaseYearThenScore' | 'mostFeedback';
+type SortKey =
+  | 'aggregateScore'
+  | 'currentUserRating'
+  | 'title'
+  | 'addedDate'
+  | 'addedDateThenScore'
+  | 'releaseYearThenScore'
+  | 'mostFeedback';
 
 interface Movie {
   id: string;
@@ -23,7 +39,7 @@ interface Movie {
   year: number;
   posterUrl: string | null;
   tmdbId: string;
-  tmdbUrl: string | null; // Canonical TMDB URL
+  tmdbUrl: string | null;
   tmdbRating: number | null;
   tmdbVoteCount: number | null;
   category: Category;
@@ -31,18 +47,21 @@ interface Movie {
   createdAt: string;
   ratingsCount: number;
   reviewsCount: number;
-  // derived: total feedback
-  // ratingsCount + reviewsCount
 }
-interface Rating { movieId: string; score: number; }
-interface AggregateScore { movieId: string; score: number; }
+interface Rating {
+  movieId: string;
+  score: number;
+}
+interface AggregateScore {
+  movieId: string;
+  score: number;
+}
 
 interface MovieWithRatingsAndScores extends Movie {
   currentUserRating: number;
   aggregateScore: number | null;
   isInWatchlist: boolean;
   currentUserReview: string | null;
-  // Season-specific fields from updated Prisma schema
   seasonNumber?: number | null;
   episodeCount?: number | null;
   parentShowId?: string | null;
@@ -57,52 +76,68 @@ interface MovieListProps {
   readOnlyMode?: boolean;
 }
 
-export default function MovieList({ calculationTimestamp, categoryFilter, scoreThreshold, searchTerm, sortBy, readOnlyMode = false }: MovieListProps) {
+export default function MovieList({
+  calculationTimestamp,
+  categoryFilter,
+  scoreThreshold,
+  searchTerm,
+  sortBy,
+  readOnlyMode = false,
+}: MovieListProps) {
   const { currentUser, isAdmin } = useUser();
   const { showToast } = useToast();
   const [movies, setMovies] = useState<MovieWithRatingsAndScores[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeReviews, setActiveReviews] = useState<{ movieId: string; movieTitle: string; } | null>(null);
-  const [addReviewModal, setAddReviewModal] = useState<{ movieId: string; movieTitle: string; } | null>(null);
+  const [activeReviews, setActiveReviews] = useState<{
+    movieId: string;
+    movieTitle: string;
+  } | null>(null);
+  const [addReviewModal, setAddReviewModal] = useState<{
+    movieId: string;
+    movieTitle: string;
+  } | null>(null);
   const [togglingWatchlist, setTogglingWatchlist] = useState<string | null>(null);
   const [deletingMovie, setDeletingMovie] = useState<string | null>(null);
-  const [deleteConfirmation, setDeleteConfirmation] = useState<{ movieId: string; movieTitle: string; movieYear: number } | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{
+    movieId: string;
+    movieTitle: string;
+    movieYear: number;
+  } | null>(null);
 
-  // Add refs to prevent unnecessary fetches
   const lastFetchParams = useRef<{
     userId: string | null;
     timestamp: number | null;
   }>({ userId: null, timestamp: null });
 
   const fetchMovieData = useCallback(async () => {
-    // Only fetch if parameters have actually changed
-    const shouldFetch = 
+    const shouldFetch =
       lastFetchParams.current.userId !== currentUser?.id ||
       (calculationTimestamp && lastFetchParams.current.timestamp !== calculationTimestamp);
 
     if (!shouldFetch && movies.length > 0) {
-      return; // Skip fetch if data is already loaded and params haven't changed
+      return;
     }
 
     setLoading(true);
     try {
-      // Add cache-busting parameter to force fresh data when needed
-      const cacheBuster = calculationTimestamp ? `?t=${calculationTimestamp}` : `?t=${Date.now()}`;
-      
+      const cacheBuster = calculationTimestamp
+        ? `?t=${calculationTimestamp}`
+        : `?t=${Date.now()}`;
+
       if (readOnlyMode || !currentUser) {
-        // Read-only mode: fetch movies with public aggregate scores
         const [moviesRes, publicScoresRes] = await Promise.all([
           fetch(`/api/movies${cacheBuster}`, { cache: 'no-store' }),
           fetch(`/api/public-aggregate-scores${cacheBuster}`, { cache: 'no-store' }),
         ]);
         if (!moviesRes.ok || !publicScoresRes.ok) throw new Error('Failed to fetch data');
-        
+
         const allMovies: Movie[] = await moviesRes.json();
-        const publicScores: { movieId: string; score: number; userCount: number }[] = await publicScoresRes.json();
-        
-        const scoresMap = new Map(publicScores.map(s => [s.movieId, s.score]));
-        
-        const moviesWithData = allMovies.map(movie => ({
+        const publicScores: { movieId: string; score: number; userCount: number }[] =
+          await publicScoresRes.json();
+
+        const scoresMap = new Map(publicScores.map((s) => [s.movieId, s.score]));
+
+        const moviesWithData = allMovies.map((movie) => ({
           ...movie,
           currentUserRating: 0,
           aggregateScore: scoresMap.get(movie.id) ?? null,
@@ -111,35 +146,42 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
         }));
 
         setMovies(moviesWithData);
-        
-        // Update last fetch params
         lastFetchParams.current = {
           userId: null,
-          timestamp: calculationTimestamp
+          timestamp: calculationTimestamp,
         };
       } else {
-        // Authenticated mode: fetch with user-specific data
         const [moviesRes, ratingsRes, scoresRes, watchlistRes, reviewsRes] = await Promise.all([
           fetch(`/api/movies${cacheBuster}`, { cache: 'no-store' }),
           fetch(`/api/ratings?userId=${currentUser.id}&t=${Date.now()}`, { cache: 'no-store' }),
-          fetch(`/api/aggregate-scores?userId=${currentUser.id}&t=${Date.now()}`, { cache: 'no-store' }),
+          fetch(`/api/aggregate-scores?userId=${currentUser.id}&t=${Date.now()}`, {
+            cache: 'no-store',
+          }),
           fetch(`/api/watchlist?userId=${currentUser.id}&t=${Date.now()}`, { cache: 'no-store' }),
           fetch(`/api/reviews?userId=${currentUser.id}&t=${Date.now()}`, { cache: 'no-store' }),
         ]);
-        if (!moviesRes.ok || !ratingsRes.ok || !scoresRes.ok || !watchlistRes.ok || !reviewsRes.ok) throw new Error('Failed to fetch data');
-        
+        if (
+          !moviesRes.ok ||
+          !ratingsRes.ok ||
+          !scoresRes.ok ||
+          !watchlistRes.ok ||
+          !reviewsRes.ok
+        ) {
+          throw new Error('Failed to fetch data');
+        }
+
         const allMovies: Movie[] = await moviesRes.json();
         const userRatings: Rating[] = await ratingsRes.json();
         const aggregateScores: AggregateScore[] = await scoresRes.json();
         const watchlistItems: { movieId: string }[] = await watchlistRes.json();
         const userReviews: { movieId: string; text: string }[] = await reviewsRes.json();
-        
-        const ratingsMap = new Map(userRatings.map(r => [r.movieId, r.score]));
-        const scoresMap = new Map(aggregateScores.map(s => [s.movieId, s.score]));
-        const watchlistSet = new Set(watchlistItems.map(w => w.movieId));
-        const reviewsMap = new Map(userReviews.map(r => [r.movieId, r.text]));
 
-        const moviesWithData = allMovies.map(movie => ({
+        const ratingsMap = new Map(userRatings.map((r) => [r.movieId, r.score]));
+        const scoresMap = new Map(aggregateScores.map((s) => [s.movieId, s.score]));
+        const watchlistSet = new Set(watchlistItems.map((w) => w.movieId));
+        const reviewsMap = new Map(userReviews.map((r) => [r.movieId, r.text]));
+
+        const moviesWithData = allMovies.map((movie) => ({
           ...movie,
           currentUserRating: ratingsMap.get(movie.id) || 0,
           aggregateScore: scoresMap.get(movie.id) ?? null,
@@ -148,11 +190,9 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
         }));
 
         setMovies(moviesWithData);
-        
-        // Update last fetch params
         lastFetchParams.current = {
           userId: currentUser.id,
-          timestamp: calculationTimestamp
+          timestamp: calculationTimestamp,
         };
       }
     } catch (error) {
@@ -160,8 +200,8 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
     } finally {
       setLoading(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser?.id, readOnlyMode, calculationTimestamp]); // Suppressing movies.length to prevent cascade
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, readOnlyMode, calculationTimestamp]);
 
   useEffect(() => {
     fetchMovieData();
@@ -172,14 +212,12 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
 
     try {
       if (score === 0) {
-        // If score is 0, it means we're removing the rating
         await fetch('/api/ratings', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: currentUser.id, movieId }),
         });
       } else {
-        // Otherwise, we're creating or updating the rating
         await fetch('/api/ratings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -190,12 +228,13 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
           }),
         });
       }
-      
-      // Optimistically update the UI
-      setMovies(movies.map(m => m.id === movieId ? { ...m, currentUserRating: score } : m));
+
+      setMovies((prev) =>
+        prev.map((m) => (m.id === movieId ? { ...m, currentUserRating: score } : m))
+      );
     } catch (error) {
       console.error('Failed to submit rating:', error);
-      fetchMovieData(); 
+      fetchMovieData();
     }
   };
 
@@ -215,12 +254,11 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
       });
 
       if (response.ok) {
-        // Optimistically update the UI
-        setMovies(movies.map(m => 
-          m.id === movieId 
-            ? { ...m, isInWatchlist: !isCurrentlyInWatchlist }
-            : m
-        ));
+        setMovies((prev) =>
+          prev.map((m) =>
+            m.id === movieId ? { ...m, isInWatchlist: !isCurrentlyInWatchlist } : m
+          )
+        );
       } else {
         console.error('Failed to toggle watchlist');
       }
@@ -231,160 +269,72 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
     }
   };
 
-  /* Temporarily disabled - keeping for future use
-  const handleDiscussionClick = (movie: MovieWithRatingsAndScores) => {
-    // Navigate to forum with movie context
-    const movieTitle = encodeURIComponent(`${movie.title} (${movie.year})`);
-    window.open(`/forum?movie=${movie.id}&title=${movieTitle}`, '_blank');
-  };
-  */
-
   const shareToWhatsApp = async (movie: MovieWithRatingsAndScores) => {
-    // Get category prefix
     const getCategoryPrefix = (category: Category) => {
       switch (category) {
-        case 'MOVIE': return 'Mreco';
-        case 'SERIES': return 'Sreco';
-        case 'DOCUMENTARY': return 'Dreco';
-        default: return 'Mreco';
+        case 'MOVIE':
+          return 'Mreco';
+        case 'SERIES':
+          return 'Sreco';
+        case 'DOCUMENTARY':
+          return 'Dreco';
+        default:
+          return 'Mreco';
       }
     };
 
     const categoryPrefix = getCategoryPrefix(movie.category);
-    const letterRating = movie.currentUserRating > 0 ? getRatingDisplay(movie.currentUserRating) : 'NR';
-    
-    // Create the complete message with all available data
+    const letterRating =
+      movie.currentUserRating > 0 ? getRatingDisplay(movie.currentUserRating) : 'NR';
+
     let message = `${categoryPrefix}: ${movie.title} (${movie.year}) .... ${letterRating}`;
-    
-    // Add review text if available (regardless of rating status)
+
     if (!readOnlyMode && currentUser && movie.currentUserReview) {
       message += `.... ${movie.currentUserReview.trim()}`;
     }
-    
+
     message += `\n\n--shared via https://peer-movie-rating-app.vercel.app`;
 
-    // Helper function to get preview of copied content (last 2 lines)
     const getPreview = (text: string) => {
-      const lines = text.split('\n').filter(line => line.trim() !== '');
+      const lines = text.split('\n').filter((line) => line.trim() !== '');
       const lastTwoLines = lines.slice(-2).join('\n');
       return lastTwoLines.length > 80 ? lastTwoLines.substring(0, 80) + '...' : lastTwoLines;
     };
 
-    // Helper function to ensure text is properly decoded (fixes iOS URL encoding issues)
     const ensurePlainText = (text: string) => {
       try {
-        // Always decode first in case the text is already encoded
         let decodedText = text;
-        
-        // Check if text is URL-encoded by looking for common patterns
         if (text.includes('%20') || text.includes('%3A') || text.includes('%0A')) {
           decodedText = decodeURIComponent(text);
         }
-        
-        // Double-check and clean any remaining encoding
-        decodedText = decodedText
-          .replace(/%20/g, ' ')    // spaces
-          .replace(/%3A/g, ':')    // colons
-          .replace(/%0A/g, '\n')   // newlines
-          .replace(/%2F/g, '/')    // forward slashes
-          .replace(/%2E/g, '.')    // periods
-          .replace(/%2D/g, '-');   // hyphens
-        
-        return decodedText;
-      } catch (error) {
-        // If decoding fails, return original text
-        console.log('Text decode failed, using original:', error);
+        return decodedText
+          .replace(/%20/g, ' ')
+          .replace(/%3A/g, ':')
+          .replace(/%0A/g, '\n')
+          .replace(/%2F/g, '/')
+          .replace(/%2E/g, '.')
+          .replace(/%2D/g, '-');
+      } catch {
         return text;
       }
     };
 
-    // Ensure our message is plain text
     const plainMessage = ensurePlainText(message);
 
-    // Helper function to send logs to server (appears in Vercel logs)
-    const serverLog = async (level: 'log' | 'warn' | 'error', message: string, data?: unknown) => {
-      try {
-        // Also log locally for immediate debugging
-        console[level](`📋 ${message}`, data);
-        
-        // Send to server for Vercel logs
-        fetch('/api/client-logs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            level,
-            message: `📋 ${message}`,
-            data,
-            timestamp: new Date().toISOString(),
-            userAgent: navigator.userAgent
-          })
-        }).catch(err => console.error('Failed to send log to server:', err));
-      } catch (error) {
-        console.error('Logging failed:', error);
-      }
-    };
-
-    // Debug logging to see what's happening (will appear in Vercel logs)
-    const debugVersion = 'v2.1-' + Date.now();
-    await serverLog('log', `COPY DEBUG ${debugVersion} - Original message:`, message);
-    await serverLog('log', `COPY DEBUG ${debugVersion} - Plain message:`, plainMessage);
-    await serverLog('log', `COPY DEBUG ${debugVersion} - Message contains URL encoding:`, message.includes('%20') || message.includes('%3A') || message.includes('%0A'));
-    await serverLog('log', `COPY DEBUG ${debugVersion} - Fix is active!`, { movieTitle: movie.title });
-
-    // Copy to clipboard IMMEDIATELY to preserve user interaction context (iOS requirement)
     try {
-      // For iOS: Clear clipboard first, then write clean text (double-write to force refresh)
       if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-        await navigator.clipboard.writeText(''); // Clear first
-        await new Promise(resolve => setTimeout(resolve, 10)); // Brief pause
-        await navigator.clipboard.writeText(plainMessage); // First write
-        await new Promise(resolve => setTimeout(resolve, 10)); // Another brief pause
+        await navigator.clipboard.writeText('');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await navigator.clipboard.writeText(plainMessage);
+        await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      
-      await navigator.clipboard.writeText(plainMessage); // Final write (works for all browsers)
-      await serverLog('log', '✅ Successfully copied to clipboard', { 
-        messageLength: plainMessage.length,
-        movieTitle: movie.title,
-        isIOS: /iPad|iPhone|iPod/.test(navigator.userAgent)
-      });
+
+      await navigator.clipboard.writeText(plainMessage);
       const preview = getPreview(plainMessage);
       const hasReview = !readOnlyMode && currentUser && movie.currentUserReview;
       showToast(`${hasReview ? 'Copied with review!' : 'Copied to clipboard!'}\n\n${preview}`);
-    } catch (error) {
-      // Comprehensive debug logging for clipboard failures
-      const errorInfo = error instanceof Error ? {
-        errorName: error.name,
-        errorMessage: error.message,
-        errorStack: error.stack
-      } : {
-        errorName: 'Unknown',
-        errorMessage: String(error),
-        errorStack: undefined
-      };
-
-      const debugInfo = {
-        userAgent: navigator.userAgent,
-        platform: navigator.platform,
-        isSecureContext: window.isSecureContext,
-        protocol: window.location.protocol,
-        hasClipboardAPI: !!navigator.clipboard,
-        hasClipboardWriteText: !!navigator.clipboard?.writeText,
-        documentHasFocus: document.hasFocus(),
-        documentVisibilityState: document.visibilityState,
-        isIOS: /iPad|iPhone|iPod/.test(navigator.userAgent),
-        isSafari: /^((?!chrome|android).)*safari/i.test(navigator.userAgent),
-        ...errorInfo,
-        movieTitle: movie.title,
-        messageLength: plainMessage.length,
-        timestamp: new Date().toISOString()
-      };
-      
-      await serverLog('error', '🚨 CLIPBOARD COPY FAILED - Debug Info:', debugInfo);
-      await serverLog('error', 'Original error:', error);
-      
-      // Fallback for iOS/Safari: Use deprecated execCommand
+    } catch {
       try {
-        await serverLog('log', '🔄 Attempting fallback copy method (execCommand)...');
         const textArea = document.createElement('textarea');
         textArea.value = plainMessage;
         textArea.style.position = 'fixed';
@@ -394,50 +344,18 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
         textArea.select();
         const successful = document.execCommand('copy');
         document.body.removeChild(textArea);
-        
+
         if (successful) {
-          await serverLog('log', '✅ Fallback copy successful using execCommand');
           const preview = getPreview(plainMessage);
           const hasReview = !readOnlyMode && currentUser && movie.currentUserReview;
           showToast(`${hasReview ? 'Copied with review!' : 'Copied to clipboard!'}\n\n${preview}`);
-        } else {
-          await serverLog('error', '❌ Fallback copy failed - execCommand returned false');
-          await serverLog('log', '📋 Attempting manual copy dialog fallback...');
-          
-          // Final fallback: Show the text in a prompt
-          if (confirm('Copy failed. Would you like to see the text to copy manually?')) {
-            prompt('Copy this text:', plainMessage);
-            await serverLog('log', '👤 Manual copy dialog shown to user');
-          } else {
-            showToast('Failed to copy to clipboard', 'error');
-            await serverLog('log', '👤 User declined manual copy dialog');
-          }
-        }
-      } catch (fallbackError) {
-        const fallbackErrorInfo = fallbackError instanceof Error ? {
-          fallbackErrorName: fallbackError.name,
-          fallbackErrorMessage: fallbackError.message,
-          fallbackErrorStack: fallbackError.stack
-        } : {
-          fallbackErrorName: 'Unknown',
-          fallbackErrorMessage: String(fallbackError),
-          fallbackErrorStack: undefined
-        };
-
-        await serverLog('error', '🚨 FALLBACK COPY ALSO FAILED:', {
-          ...debugInfo,
-          ...fallbackErrorInfo
-        });
-        await serverLog('error', 'Fallback error:', fallbackError);
-      
-        // Final fallback: Show the text in a prompt
-        if (confirm('Copy failed. Would you like to see the text to copy manually?')) {
+        } else if (confirm('Copy failed. Would you like to see the text to copy manually?')) {
           prompt('Copy this text:', plainMessage);
-          await serverLog('log', '👤 Manual copy dialog shown after all methods failed');
         } else {
           showToast('Failed to copy to clipboard', 'error');
-          await serverLog('log', '👤 User declined manual copy dialog after all methods failed');
         }
+      } catch {
+        showToast('Failed to copy to clipboard', 'error');
       }
     }
   };
@@ -460,8 +378,7 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
 
       if (response.ok) {
         showToast(`Successfully deleted "${movieTitle}"`, 'success');
-        // Remove the movie from the UI immediately
-        setMovies(movies.filter(m => m.id !== movieId));
+        setMovies((prev) => prev.filter((m) => m.id !== movieId));
         setDeleteConfirmation(null);
       } else {
         showToast(`Failed to delete movie: ${result.error}`, 'error');
@@ -476,23 +393,26 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
 
   const filteredAndSortedMovies = useMemo(() => {
     return movies
-      .filter(movie => {
-        // Handle watchlist filter
+      .filter((movie) => {
         if (categoryFilter === 'WATCHLIST') {
-          const searchMatch = searchTerm === '' || movie.title.toLowerCase().includes(searchTerm.toLowerCase());
+          const searchMatch =
+            searchTerm === '' || movie.title.toLowerCase().includes(searchTerm.toLowerCase());
           return movie.isInWatchlist && searchMatch;
         }
-        
-        // Handle yet-to-rate filter  
+
         if (categoryFilter === 'YET_TO_RATE') {
-          const searchMatch = searchTerm === '' || movie.title.toLowerCase().includes(searchTerm.toLowerCase());
+          const searchMatch =
+            searchTerm === '' || movie.title.toLowerCase().includes(searchTerm.toLowerCase());
           return movie.currentUserRating === 0 && searchMatch;
         }
-        
-        // Handle regular category filters
+
         const categoryMatch = categoryFilter === 'ALL' || movie.category === categoryFilter;
-        const scoreMatch = movie.aggregateScore === null || movie.aggregateScore >= scoreThreshold;
-        const searchMatch = searchTerm === '' || movie.title.toLowerCase().includes(searchTerm.toLowerCase());
+        const scoreMatch =
+          scoreThreshold === 0 ||
+          movie.aggregateScore === null ||
+          movie.aggregateScore >= scoreThreshold;
+        const searchMatch =
+          searchTerm === '' || movie.title.toLowerCase().includes(searchTerm.toLowerCase());
         return categoryMatch && scoreMatch && searchMatch;
       })
       .sort((a, b) => {
@@ -500,47 +420,24 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
           return a.title.localeCompare(b.title);
         }
         if (sortBy === 'addedDate') {
-          // Sort by most recent first (newest to oldest)
           return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         }
         if (sortBy === 'addedDateThenScore') {
-          // First sort by added date (newest first)
-          const dateA = new Date(a.createdAt).getTime();
-          const dateB = new Date(b.createdAt).getTime();
-          const dateDiff = dateB - dateA;
-          
-          // If dates are different, use date sorting
-          if (dateDiff !== 0) {
-            return dateDiff;
-          }
-          
-          // If dates are the same, sort by aggregate score (highest first)
-          const scoreA = a.aggregateScore ?? -1;
-          const scoreB = b.aggregateScore ?? -1;
-          return scoreB - scoreA;
+          const dateDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+          if (dateDiff !== 0) return dateDiff;
+          return (b.aggregateScore ?? -1) - (a.aggregateScore ?? -1);
         }
         if (sortBy === 'releaseYearThenScore') {
-          // First sort by release year (newest first)
           const yearDiff = b.year - a.year;
-          
-          // If years are different, use year sorting
-          if (yearDiff !== 0) {
-            return yearDiff;
-          }
-          
-          // If years are the same, sort by aggregate score (highest first)
-          const scoreA = a.aggregateScore ?? -1;
-          const scoreB = b.aggregateScore ?? -1;
-          return scoreB - scoreA;
+          if (yearDiff !== 0) return yearDiff;
+          return (b.aggregateScore ?? -1) - (a.aggregateScore ?? -1);
         }
         if (sortBy === 'mostFeedback') {
           const aFeedback = (a.ratingsCount || 0) + (a.reviewsCount || 0);
           const bFeedback = (b.ratingsCount || 0) + (b.reviewsCount || 0);
           if (bFeedback !== aFeedback) return bFeedback - aFeedback;
-          // tie-breaker: added date desc
           const dateDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
           if (dateDiff !== 0) return dateDiff;
-          // final tie: title
           return a.title.localeCompare(b.title);
         }
         const scoreA = sortBy === 'aggregateScore' ? a.aggregateScore ?? -1 : a.currentUserRating;
@@ -550,57 +447,101 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
   }, [movies, categoryFilter, scoreThreshold, searchTerm, sortBy]);
 
   if (!currentUser && !readOnlyMode) return null;
-  
-  if (loading) return <p className="mt-12 text-center text-gray-500">Loading movie collection...</p>;
+
+  if (loading) {
+    return (
+      <section className="mt-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+          {[...Array(12)].map((_, i) => (
+            <div
+              key={i}
+              className="rounded-2xl overflow-hidden bg-white/[0.03] border border-white/[0.06] animate-pulse"
+            >
+              <div className="aspect-[2/3] bg-white/[0.05]" />
+              <div className="p-3.5 space-y-2.5">
+                <div className="h-4 bg-white/[0.07] rounded w-4/5" />
+                <div className="h-3 bg-white/[0.05] rounded w-1/2" />
+                <div className="h-12 bg-white/[0.04] rounded-xl" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   if (movies.length === 0) {
     return (
-      <div className="text-center p-8 my-10 bg-gray-50 rounded-lg border-dashed border-2 border-gray-300">
-        <p className="text-gray-500">No movies have been added yet.</p>
-        <p className="text-sm text-gray-400 mt-2">Use the search bar above to find and add movies to the list.</p>
+      <div className="mt-10 glass-panel rounded-2xl p-12 text-center border-dashed border-white/[0.12]">
+        <Film size={36} className="mx-auto text-zinc-600 mb-3" />
+        <p className="text-zinc-200 font-semibold">No titles in your cinema library yet</p>
+        <p className="text-sm text-zinc-500 mt-1.5">
+          {readOnlyMode
+            ? 'Sign in to add movies and series or check back soon.'
+            : 'Click "Add Movie / Series" above to search TMDB and add your first title.'}
+        </p>
       </div>
     );
   }
+
+  const sectionHeading =
+    categoryFilter === 'YET_TO_RATE'
+      ? 'Yet to Rate'
+      : categoryFilter === 'WATCHLIST'
+      ? 'Your Watchlist'
+      : categoryFilter === 'MOVIE'
+      ? 'Movies'
+      : categoryFilter === 'SERIES'
+      ? 'TV Series'
+      : categoryFilter === 'DOCUMENTARY'
+      ? 'Documentaries'
+      : 'Cinema Leaderboard';
 
   return (
     <>
       {/* Delete Confirmation Modal */}
       {deleteConfirmation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h3 className="text-lg font-bold text-red-600 mb-4">⚠️ Delete Movie</h3>
-            <p className="text-gray-700 mb-6">
-              Are you sure you want to permanently delete <strong>&quot;{deleteConfirmation.movieTitle}&quot; ({deleteConfirmation.movieYear})</strong>?
-              <br /><br />
-              This will also delete:
-              <br />• All user ratings
-              <br />• All reviews and review likes
-              <br />• All watchlist entries
-              <br />• All aggregate scores
-              <br /><br />
-              <strong className="text-red-600">This action cannot be undone!</strong>
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-50 p-4">
+          <div className="bg-[#14141e] border border-rose-500/30 rounded-2xl shadow-2xl max-w-md w-full p-6 animate-fade-in-up">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
+                <AlertTriangle size={20} className="text-rose-400" />
+              </div>
+              <h3 className="text-lg font-bold text-zinc-100">Delete Title Permanently?</h3>
+            </div>
+            <p className="text-sm text-zinc-300 leading-relaxed mb-5">
+              You are about to permanently remove{' '}
+              <strong className="text-zinc-50">
+                &quot;{deleteConfirmation.movieTitle}&quot; ({deleteConfirmation.movieYear})
+              </strong>
+              , along with all user ratings, reviews, likes, watchlist entries, and aggregate scores.
+              <span className="block mt-2 text-rose-400 font-medium">
+                This action cannot be undone.
+              </span>
             </p>
-            <div className="flex gap-3 justify-end">
+            <div className="flex gap-2.5 justify-end">
               <button
                 onClick={() => setDeleteConfirmation(null)}
-                className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition-colors"
+                className="px-4 py-2 rounded-xl text-sm font-medium bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 transition-colors cursor-pointer"
                 disabled={deletingMovie === deleteConfirmation.movieId}
               >
                 Cancel
               </button>
               <button
-                onClick={() => handleMovieDelete(deleteConfirmation.movieId, deleteConfirmation.movieTitle)}
+                onClick={() =>
+                  handleMovieDelete(deleteConfirmation.movieId, deleteConfirmation.movieTitle)
+                }
                 disabled={deletingMovie === deleteConfirmation.movieId}
-                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer"
               >
                 {deletingMovie === deleteConfirmation.movieId ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/30 border-t-white" />
                     Deleting...
                   </>
                 ) : (
                   <>
-                    <Trash2 size={16} />
+                    <Trash2 size={15} />
                     Delete Forever
                   </>
                 )}
@@ -617,24 +558,24 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
           currentUserId={readOnlyMode ? undefined : currentUser?.id}
           onClose={() => setActiveReviews(null)}
           onReviewDeleted={(userId: string) => {
-            // Optimistically update the UI immediately
-            setMovies(movies.map(m => 
-              m.id === activeReviews.movieId 
-                ? { 
-                    ...m, 
-                    currentUserReview: userId === currentUser?.id ? null : m.currentUserReview,
-                    reviewsCount: m.reviewsCount - 1 
-                  }
-                : m
-            ));
-            
-            // Refresh movie data after a short delay to ensure DB is updated
+            setMovies((prev) =>
+              prev.map((m) =>
+                m.id === activeReviews.movieId
+                  ? {
+                      ...m,
+                      currentUserReview: userId === currentUser?.id ? null : m.currentUserReview,
+                      reviewsCount: Math.max(0, m.reviewsCount - 1),
+                    }
+                  : m
+              )
+            );
             setTimeout(() => {
               fetchMovieData();
             }, 500);
           }}
         />
       )}
+
       {addReviewModal && currentUser && (
         <AddReviewModal
           movieId={addReviewModal.movieId}
@@ -642,230 +583,259 @@ export default function MovieList({ calculationTimestamp, categoryFilter, scoreT
           userId={currentUser.id}
           onClose={() => setAddReviewModal(null)}
           onReviewAdded={(reviewText: string) => {
-            // Optimistically update the UI immediately
-            setMovies(movies.map(m => 
-              m.id === addReviewModal.movieId 
-                ? { 
-                    ...m, 
-                    currentUserReview: reviewText.trim(),
-                    reviewsCount: m.reviewsCount + 1 
-                  }
-                : m
-            ));
-            
-            // Refresh movie data after a short delay to ensure DB is updated
+            setMovies((prev) =>
+              prev.map((m) =>
+                m.id === addReviewModal.movieId
+                  ? {
+                      ...m,
+                      currentUserReview: reviewText.trim(),
+                      reviewsCount: m.reviewsCount + 1,
+                    }
+                  : m
+              )
+            );
             setTimeout(() => {
               fetchMovieData();
             }, 500);
           }}
         />
       )}
-      <section className="w-full mx-auto mt-6">
-       <h2 className="text-3xl font-bold mb-6 text-gray-800 border-b pb-2">
-         {categoryFilter === 'YET_TO_RATE' 
-           ? '⭐ Movies You Haven\'t Rated Yet' 
-           : categoryFilter === 'WATCHLIST'
-           ? '👀 Your Watchlist'
-           : 'Your Movie Rankings'
-         }
-       </h2>
-       <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-8 gap-6">
-        {filteredAndSortedMovies.map((movie) => (
-          <div 
-            key={movie.id} 
-            className="bg-white border rounded-lg shadow-md overflow-hidden group flex flex-col"
-          >
-            <div className="relative h-48"> 
-                <Image
-                  src={movie.posterUrl || '/placeholder.png'}
-                  alt={`Poster for ${movie.title}`}
-                layout="fill"
-                objectFit="cover"
-                className="transition-transform duration-300"
-              />
-              {/* Admin delete button - top left corner */}
-              {isAdmin && !readOnlyMode && (
-                <button
-                  onClick={() => setDeleteConfirmation({ 
-                    movieId: movie.id, 
-                    movieTitle: movie.title, 
-                    movieYear: movie.year 
-                  })}
-                  disabled={deletingMovie === movie.id}
-                  className="absolute top-2 left-2 p-2 rounded-full bg-red-600/90 text-white hover:bg-red-700/90 transition-all z-10 shadow-lg"
-                  title="Delete movie (Admin only)"
-                >
-                  {deletingMovie === movie.id ? (
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  ) : (
-                    <Trash2 size={16} />
-                  )}
-                </button>
-              )}
-              
-              {/* Watchlist toggle button - adjusted position for admin delete button */}
-              {readOnlyMode ? (
-                <div
-                  className={`absolute ${isAdmin ? 'top-2 left-12' : 'top-2 left-2'} p-2 rounded-full bg-gray-500/70 text-white cursor-not-allowed`}
-                  title="Sign in to add to watchlist"
-                >
-                  <Eye size={16} />
-                </div>
-              ) : (
-                <button
-                  onClick={() => handleWatchlistToggle(movie.id, movie.isInWatchlist)}
-                  disabled={togglingWatchlist === movie.id}
-                  className={`absolute ${isAdmin ? 'top-2 left-12' : 'top-2 left-2'} p-2 rounded-full transition-all ${
-                    movie.isInWatchlist 
-                      ? 'bg-blue-600 text-white shadow-lg' 
-                      : 'bg-black/50 text-white hover:bg-black/70'
-                  } ${togglingWatchlist === movie.id ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  title={movie.isInWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
-                >
-                  {togglingWatchlist === movie.id ? (
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                  ) : (
-                    <Eye size={16} />
-                  )}
-                </button>
-              )}
-              
-              {/* TMDb rating - top right */}
-              {movie.tmdbRating && (
-                <div className="absolute top-2 right-2 flex items-center gap-1 bg-black/70 text-white text-xs font-bold px-2 py-1 rounded-full">
-                  <Star size={12} className="text-yellow-400" />
-                  <span>{movie.tmdbRating.toFixed(1)}</span>
-                </div>
-              )}
 
-              {/* Season badge - positioned below TMDb rating or top-right if no rating */}
-              {movie.seasonNumber && (
-                <div className={`absolute ${movie.tmdbRating ? 'top-10' : 'top-2'} right-2 bg-green-600 text-white text-xs font-bold px-2 py-1 rounded`}>
-                  S{movie.seasonNumber}
-                </div>
-              )}
-            </div>
-            <div className="p-4 flex flex-col flex-1">
-              {/* Mobile-first responsive layout for title and buttons */}
-              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 sm:gap-4">
-                <MovieTitleLink
-                  tmdbId={movie.tmdbId}
-                  title={movie.title}
-                  year={movie.year}
-                  mediaType={movie.mediaType}
-                  tmdbUrl={movie.tmdbUrl}
-                  className="font-bold text-base sm:text-lg text-gray-900 hover:text-indigo-600 transition-colors line-clamp-2 sm:line-clamp-1 sm:flex-1 sm:min-w-0"
-                />
-                <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                  {/* Action buttons */}
-                  <div className="flex gap-1">
-                    {readOnlyMode ? (
-                      <div
-                        className="p-1 text-gray-400 cursor-not-allowed"
-                        title="Sign in to add reviews"
+      <section className="w-full mt-7">
+        {/* Section Header */}
+        <div className="flex items-baseline justify-between mb-5">
+          <div className="flex items-baseline gap-3">
+            <h2 className="font-display text-2xl sm:text-3xl text-zinc-50 tracking-tight">
+              {sectionHeading}
+            </h2>
+            <span className="text-xs font-mono-num text-zinc-500 bg-white/[0.04] border border-white/[0.07] px-2.5 py-0.5 rounded-full">
+              {filteredAndSortedMovies.length}{' '}
+              {filteredAndSortedMovies.length === 1 ? 'title' : 'titles'}
+            </span>
+          </div>
+        </div>
+
+        {/* Poster Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
+          {filteredAndSortedMovies.map((movie) => {
+            const categoryLabel =
+              movie.category === 'MOVIE'
+                ? 'Film'
+                : movie.category === 'SERIES'
+                ? 'Series'
+                : 'Doc';
+
+            return (
+              <article
+                key={movie.id}
+                className="glass-card rounded-2xl overflow-hidden group flex flex-col hover:border-amber-400/35 hover:shadow-[0_14px_40px_-14px_rgba(245,158,11,0.22)] hover:-translate-y-0.5 transition-all duration-300"
+              >
+                {/* Cinematic Poster Container */}
+                <div className="relative aspect-[2/3] w-full bg-zinc-900 overflow-hidden">
+                  {movie.posterUrl ? (
+                    <Image
+                      src={movie.posterUrl}
+                      alt={`Poster for ${movie.title}`}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, (max-width: 1280px) 20vw, 17vw"
+                      className="object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-950 p-4 text-center">
+                      <Film size={28} className="text-zinc-600 mb-2" />
+                      <span className="text-xs text-zinc-500 line-clamp-2">{movie.title}</span>
+                    </div>
+                  )}
+
+                  {/* Cinematic Bottom Gradient Scrim */}
+                  <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#111119] via-[#111119]/60 to-transparent pointer-events-none" />
+
+                  {/* Top-Left Controls: Watchlist + Admin Delete */}
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+                    {!readOnlyMode && (
+                      <button
+                        onClick={() => handleWatchlistToggle(movie.id, movie.isInWatchlist)}
+                        disabled={togglingWatchlist === movie.id}
+                        className={`p-2 rounded-full backdrop-blur-md border transition-all cursor-pointer ${
+                          movie.isInWatchlist
+                            ? 'bg-amber-400 text-zinc-950 border-amber-300 shadow-lg shadow-amber-500/30'
+                            : 'bg-black/55 text-zinc-200 border-white/15 hover:bg-black/80 hover:border-white/30'
+                        } ${togglingWatchlist === movie.id ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        title={
+                          movie.isInWatchlist ? 'Remove from watchlist' : 'Save to watchlist'
+                        }
                       >
-                        <MessageSquare size={18} />
-                      </div>
-                    ) : (
-                      <button 
-                        onClick={() => setAddReviewModal({ movieId: movie.id, movieTitle: movie.title })}
-                        className="p-1 text-gray-400 hover:text-blue-600"
-                        title="Add review"
-                      >
-                        <MessageSquare size={18} />
+                        {togglingWatchlist === movie.id ? (
+                          <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-current border-t-transparent" />
+                        ) : (
+                          <Bookmark
+                            size={14}
+                            className={movie.isInWatchlist ? 'fill-current' : ''}
+                          />
+                        )}
                       </button>
                     )}
-                    <button 
-                      onClick={() => setActiveReviews({ movieId: movie.id, movieTitle: movie.title })}
-                      className="p-1 text-gray-400 hover:text-indigo-600"
-                      title="Show user reviews"
-                    >
-                      <Info size={18} />
-                    </button>
-                    {/* Temporarily removed Users/Discussion button - keeping function for future use
-                    <button 
-                      onClick={() => handleDiscussionClick(movie)}
-                      className="p-1 text-gray-400 hover:text-purple-600"
-                      title="Discuss this movie in forum"
-                    >
-                      <Users size={18} />
-                    </button>
-                    */}
-                    <button 
-                      onClick={() => shareToWhatsApp(movie)}
-                      className="p-1 text-gray-400 hover:text-green-600"
-                      title="Copy movie details"
-                    >
-                      <Share2 size={18} />
-                    </button>
+
+                    {isAdmin && !readOnlyMode && (
+                      <button
+                        onClick={() =>
+                          setDeleteConfirmation({
+                            movieId: movie.id,
+                            movieTitle: movie.title,
+                            movieYear: movie.year,
+                          })
+                        }
+                        disabled={deletingMovie === movie.id}
+                        className="p-2 rounded-full backdrop-blur-md bg-rose-600/85 hover:bg-rose-500 text-white border border-rose-400/30 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer shadow-lg"
+                        title="Delete title (Admin)"
+                      >
+                        {deletingMovie === movie.id ? (
+                          <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-white border-t-transparent" />
+                        ) : (
+                          <Trash2 size={14} />
+                        )}
+                      </button>
+                    )}
                   </div>
-                  
-                  {/* Rating and Review counts */}
-                  <div className="flex items-center gap-3 text-xs text-gray-500">
-                    <div className="flex items-center gap-1">
-                      <Star size={12} className="text-yellow-500" />
-                      <span>{movie.ratingsCount}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <MessageSquare size={12} className="text-blue-500" />
-                      <span>{movie.reviewsCount}</span>
-                    </div>
+
+                  {/* Top-Right Badges: TMDB + Season */}
+                  <div className="absolute top-2.5 right-2.5 flex flex-col items-end gap-1.5 z-10">
+                    {movie.tmdbRating && (
+                      <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono-num font-semibold text-zinc-100">
+                        <Star size={11} className="text-amber-400 fill-amber-400" />
+                        <span>{movie.tmdbRating.toFixed(1)}</span>
+                      </div>
+                    )}
+                    {movie.seasonNumber && (
+                      <div className="px-2 py-0.5 rounded-full bg-emerald-500/90 text-zinc-950 text-[10px] font-mono-num font-bold shadow">
+                        S{movie.seasonNumber}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bottom Poster Strip: Category Pill + Feedback Counts */}
+                  <div className="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between gap-2 z-10">
+                    <span className="px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md border border-white/10 text-[10px] uppercase tracking-wider font-semibold text-zinc-300">
+                      {categoryLabel}
+                    </span>
+
+                    <button
+                      onClick={() =>
+                        setActiveReviews({ movieId: movie.id, movieTitle: movie.title })
+                      }
+                      className="flex items-center gap-2 px-2 py-0.5 rounded-md bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/10 text-[11px] font-mono-num text-zinc-300 transition-colors cursor-pointer"
+                      title="View ratings & reviews"
+                    >
+                      <span className="inline-flex items-center gap-0.5">
+                        <Star size={10} className="text-amber-400" />
+                        {movie.ratingsCount}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <MessageSquare size={10} className="text-sky-400" />
+                        {movie.reviewsCount}
+                      </span>
+                    </button>
                   </div>
                 </div>
-              </div>
-              
-              <div className="mt-auto pt-4">
-                {readOnlyMode ? (
-                  <div className="p-3 bg-gray-50 border border-gray-200 rounded text-center">
-                    <p className="text-gray-500 text-sm mb-2">Sign in to rate this movie</p>
-                    <div className="opacity-50 pointer-events-none">
-                      <CustomRatingInput
-                        initialScore={0}
-                        onRatingSubmit={() => {}}
-                        disabled={true}
+
+                {/* Card Body */}
+                <div className="p-3.5 flex flex-col flex-1 gap-3">
+                  {/* Title + Action Icons */}
+                  <div className="space-y-2">
+                    <div className="min-h-[2.5rem] flex items-start">
+                      <MovieTitleLink
+                        tmdbId={movie.tmdbId}
+                        title={movie.title}
+                        year={movie.year}
+                        mediaType={movie.mediaType}
+                        tmdbUrl={movie.tmdbUrl}
+                        className="font-semibold text-sm text-zinc-100 hover:text-amber-300 transition-colors leading-snug block"
                       />
                     </div>
+
+                    {/* Quick Action Bar */}
+                    <div className="flex items-center gap-1 pt-0.5">
+                      <button
+                        onClick={() =>
+                          setActiveReviews({ movieId: movie.id, movieTitle: movie.title })
+                        }
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-medium bg-white/[0.04] hover:bg-white/[0.1] text-zinc-300 hover:text-zinc-100 border border-white/[0.06] transition-colors cursor-pointer"
+                        title="Show friend ratings & reviews"
+                      >
+                        <Info size={12} className="text-amber-400" />
+                        <span>Reviews</span>
+                      </button>
+
+                      {!readOnlyMode && (
+                        <button
+                          onClick={() =>
+                            setAddReviewModal({ movieId: movie.id, movieTitle: movie.title })
+                          }
+                          className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-sky-500/20 text-zinc-400 hover:text-sky-300 border border-white/[0.06] hover:border-sky-400/30 transition-colors cursor-pointer"
+                          title="Write a review"
+                        >
+                          <MessageSquare size={13} />
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => shareToWhatsApp(movie)}
+                        className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-emerald-500/20 text-zinc-400 hover:text-emerald-300 border border-white/[0.06] hover:border-emerald-400/30 transition-colors cursor-pointer"
+                        title="Copy recommendation for WhatsApp"
+                      >
+                        <Share2 size={13} />
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <CustomRatingInput
-                    initialScore={movie.currentUserRating}
-                    onRatingSubmit={(score) => handleRatingSubmit(movie.id, score)}
-                    disabled={!currentUser}
+
+                  {/* Friend Aggregate Score */}
+                  <Scorecard
+                    score={movie.aggregateScore}
+                    label={readOnlyMode ? 'Community' : 'Friend Score'}
+                    compact={true}
                   />
-                )}
-              </div>
-              {/* Old inline review form removed - now using modal */}
-            </div>
-            <div className="p-2 bg-gray-50 border-t">
-              <Scorecard 
-                score={movie.aggregateScore} 
-                label={readOnlyMode ? "Community Score" : "Friend Score"} 
-              />
-            </div>
+
+                  {/* User Rating Controls */}
+                  <div className="mt-auto pt-1 border-t border-white/[0.06]">
+                    {readOnlyMode ? (
+                      <div className="py-2 text-center">
+                        <p className="text-[11px] text-zinc-500">Sign in to grade this title</p>
+                      </div>
+                    ) : (
+                      <CustomRatingInput
+                        initialScore={movie.currentUserRating}
+                        onRatingSubmit={(score) => handleRatingSubmit(movie.id, score)}
+                        disabled={!currentUser}
+                      />
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Empty Filtered State */}
+        {filteredAndSortedMovies.length === 0 && movies.length > 0 && (
+          <div className="mt-8 glass-panel rounded-2xl p-10 text-center border-dashed border-white/[0.12]">
+            <Sparkles size={32} className="mx-auto text-amber-400/70 mb-3" />
+            <p className="text-zinc-200 font-semibold">
+              {categoryFilter === 'YET_TO_RATE'
+                ? 'All caught up! You have graded every title.'
+                : categoryFilter === 'WATCHLIST'
+                ? 'Your watchlist is empty.'
+                : 'No titles match your current filters.'}
+            </p>
+            <p className="text-sm text-zinc-500 mt-1.5">
+              {categoryFilter === 'YET_TO_RATE'
+                ? 'Add more titles above or check back when friends add new picks.'
+                : categoryFilter === 'WATCHLIST'
+                ? 'Tap the bookmark icon on any poster to save it for later.'
+                : 'Try adjusting your category pill, search term, or score threshold.'}
+            </p>
           </div>
-        ))}
-       </div>
-       {filteredAndSortedMovies.length === 0 && movies.length > 0 && (
-         <div className="text-center p-8 my-10 bg-gray-50 rounded-lg border-dashed border-2 border-gray-300">
-           <p className="text-gray-500">
-             {categoryFilter === 'YET_TO_RATE' 
-               ? '🎉 Great job! You\'ve rated all the movies in your collection.'
-               : categoryFilter === 'WATCHLIST'
-               ? 'Your watchlist is empty. Add movies to watch later!'
-               : 'No movies match your current filters.'
-             }
-           </p>
-           <p className="text-sm text-gray-400 mt-2">
-             {categoryFilter === 'YET_TO_RATE' 
-               ? 'Add more movies to continue rating, or check back after new movies are added.'
-               : categoryFilter === 'WATCHLIST'
-               ? 'Use the eye icon on movie cards to add them to your watchlist.'
-               : 'Try adjusting the category or score threshold.'
-             }
-           </p>
-         </div>
-       )}
-    </section>
+        )}
+      </section>
     </>
   );
 }

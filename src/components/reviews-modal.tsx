@@ -54,7 +54,13 @@ interface ApiResponse {
   userEntries: UserReviewRating[];
 }
 
-export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClose, onReviewDeleted }: ReviewsModalProps) {
+export default function ReviewsModal({
+  movieId,
+  movieTitle,
+  currentUserId,
+  onClose,
+  onReviewDeleted,
+}: ReviewsModalProps) {
   const [userEntries, setUserEntries] = useState<UserReviewRating[]>([]);
   const [movieInfo, setMovieInfo] = useState<MovieInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,19 +68,18 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
   const [likingReview, setLikingReview] = useState<string | null>(null);
   const { showToast } = useToast();
 
-  // Click outside to close functionality
   const modalContentRef = useClickOutside<HTMLDivElement>({
     onClickOutside: onClose,
-    enabled: true
+    enabled: true,
   });
 
   const fetchReviewsAndRatings = useCallback(async () => {
     try {
-      // Add cache-busting parameter to ensure fresh data
       const cacheBuster = `&t=${Date.now()}`;
-      const response = await fetch(`/api/movies/reviews-and-ratings?movieId=${movieId}${cacheBuster}`, {
-        cache: 'no-store'
-      });
+      const response = await fetch(
+        `/api/movies/reviews-and-ratings?movieId=${movieId}${cacheBuster}`,
+        { cache: 'no-store' }
+      );
       if (!response.ok) {
         throw new Error('Failed to fetch reviews and ratings');
       }
@@ -94,19 +99,15 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
 
   const handleDeleteReview = async (reviewId: string) => {
     if (!currentUserId) return;
-    
+
     setDeletingReview(reviewId);
-    
-    // Optimistically update UI by removing the review immediately
     const previousEntries = [...userEntries];
-    setUserEntries(currentEntries => 
-      currentEntries.map(entry => 
-        entry.review?.id === reviewId 
-          ? { ...entry, review: null }
-          : entry
-      ).filter(entry => entry.review !== null || entry.rating !== null)
+    setUserEntries((currentEntries) =>
+      currentEntries
+        .map((entry) => (entry.review?.id === reviewId ? { ...entry, review: null } : entry))
+        .filter((entry) => entry.review !== null || entry.rating !== null)
     );
-    
+
     try {
       const response = await fetch('/api/reviews', {
         method: 'DELETE',
@@ -115,18 +116,12 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
       });
 
       if (response.ok) {
-        // Success - the optimistic update was correct
         onReviewDeleted?.(currentUserId);
-        
-        // Fetch fresh data to ensure consistency
         await fetchReviewsAndRatings();
       } else {
-        // Revert optimistic update on failure
         setUserEntries(previousEntries);
-        console.error('Failed to delete review');
       }
     } catch (error) {
-      // Revert optimistic update on error
       setUserEntries(previousEntries);
       console.error('Failed to delete review:', error);
     } finally {
@@ -141,32 +136,27 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
     }
 
     setLikingReview(reviewId);
-    
-    // Check if already liked
-    const currentEntry = userEntries.find(entry => 
-      entry.review?.id === reviewId
-    );
-    const isLiked = currentEntry?.review?.likes.users.some(user => user.id === currentUserId);
-    
-    // Optimistically update UI immediately
+    const currentEntry = userEntries.find((entry) => entry.review?.id === reviewId);
+    const isLiked = currentEntry?.review?.likes.users.some((user) => user.id === currentUserId);
+
     const previousEntries = [...userEntries];
-    setUserEntries(currentEntries => 
-      currentEntries.map(entry => {
+    setUserEntries((currentEntries) =>
+      currentEntries.map((entry) => {
         if (entry.review?.id === reviewId) {
           const currentLikeUsers = entry.review.likes.users;
           const updatedUsers = isLiked
-            ? currentLikeUsers.filter(user => user.id !== currentUserId)
+            ? currentLikeUsers.filter((user) => user.id !== currentUserId)
             : [...currentLikeUsers, { id: currentUserId, name: 'You' }];
-          
+
           return {
             ...entry,
             review: {
               ...entry.review,
               likes: {
                 count: updatedUsers.length,
-                users: updatedUsers
-              }
-            }
+                users: updatedUsers,
+              },
+            },
           };
         }
         return entry;
@@ -174,45 +164,21 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
     );
 
     try {
-      if (isLiked) {
-        // Unlike the review
-        const response = await fetch('/api/reviews/likes', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reviewId, userId: currentUserId }),
-        });
+      const response = await fetch('/api/reviews/likes', {
+        method: isLiked ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reviewId, userId: currentUserId }),
+      });
 
-        if (response.ok) {
-          showToast('Review unliked', 'info');
-          // Fetch fresh data to ensure consistency
-          await fetchReviewsAndRatings();
-        } else {
-          // Revert optimistic update on failure
-          setUserEntries(previousEntries);
-          const error = await response.json();
-          showToast(error.error || 'Failed to unlike review', 'error');
-        }
+      if (response.ok) {
+        showToast(isLiked ? 'Review unliked' : 'Review liked!', isLiked ? 'info' : 'success');
+        await fetchReviewsAndRatings();
       } else {
-        // Like the review
-        const response = await fetch('/api/reviews/likes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reviewId, userId: currentUserId }),
-        });
-
-        if (response.ok) {
-          showToast('Review liked!', 'success');
-          // Fetch fresh data to ensure consistency
-          await fetchReviewsAndRatings();
-        } else {
-          // Revert optimistic update on failure
-          setUserEntries(previousEntries);
-          const error = await response.json();
-          showToast(error.error || 'Failed to like review', 'error');
-        }
+        setUserEntries(previousEntries);
+        const error = await response.json();
+        showToast(error.error || 'Failed to update like', 'error');
       }
     } catch (error) {
-      // Revert optimistic update on error
       setUserEntries(previousEntries);
       console.error('Failed to handle like:', error);
       showToast('Failed to like review', 'error');
@@ -228,30 +194,44 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
     const isCurrentUser = currentUserId === entry.userId;
 
     return (
-      <li key={entry.userId} className="border p-4 rounded-md bg-gray-50 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h4 className="font-semibold text-gray-800">{userName}</h4>
+      <li
+        key={entry.userId}
+        className="rounded-2xl p-4 bg-white/[0.03] border border-white/[0.07] space-y-3"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-xs font-bold text-amber-300 shrink-0">
+              {userName.charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <h4 className="font-semibold text-sm text-zinc-100 truncate">{userName}</h4>
+              {hasRating && (
+                <p className="text-[11px] text-zinc-500">
+                  Rated{' '}
+                  {entry.rating?.createdAt
+                    ? new Date(entry.rating.createdAt).toLocaleDateString()
+                    : '—'}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
             {hasRating && (
-              <div className="flex items-center gap-1 bg-yellow-100 px-2 py-1 rounded-full">
-                <Star size={14} className="text-yellow-600" />
-                <span className="text-sm font-medium text-yellow-800">
-                  {getRatingDisplay(entry.rating!.score)}
-                </span>
+              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-mono-num font-bold">
+                <Star size={12} className="fill-amber-400 text-amber-400" />
+                <span>{getRatingDisplay(entry.rating!.score)}</span>
               </div>
             )}
-          </div>
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            {hasReview && <MessageSquare size={16} className="text-blue-500" />}
             {hasReview && isCurrentUser && (
               <button
                 onClick={() => handleDeleteReview(entry.review!.id)}
                 disabled={deletingReview === entry.review!.id}
-                className="p-1 text-red-400 hover:text-red-600 disabled:opacity-50"
+                className="p-1.5 rounded-lg text-rose-400/80 hover:text-rose-300 hover:bg-rose-500/15 disabled:opacity-50 transition-colors cursor-pointer"
                 title="Delete your review"
               >
                 {deletingReview === entry.review!.id ? (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-red-500"></div>
+                  <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-rose-400 border-t-transparent" />
                 ) : (
                   <Trash2 size={14} />
                 )}
@@ -260,65 +240,49 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
           </div>
         </div>
 
-        {/* Display review if available */}
         {hasReview && (
-          <div className="bg-white p-3 rounded border-l-4 border-blue-400">
-            <div className="flex items-start gap-2 mb-2">
-              <MessageSquare size={16} className="text-blue-500 mt-1 flex-shrink-0" />
-              <div className="flex-grow">
-                <p className="text-gray-800 italic">&quot;{entry.review!.text}&quot;</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  Reviewed on {new Date(entry.review!.createdAt).toLocaleDateString()}
-                </p>
-              </div>
-            </div>
-            
-            {/* Like section */}
-            <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-100">
-              <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-black/35 border border-white/[0.06] border-l-2 border-l-amber-400/70 p-3.5 space-y-2.5">
+            <p className="text-sm text-zinc-200 leading-relaxed italic">
+              &quot;{entry.review!.text}&quot;
+            </p>
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+              <span className="text-[11px] text-zinc-500">
+                {new Date(entry.review!.createdAt).toLocaleDateString()}
+              </span>
+              <div className="flex items-center gap-2.5">
+                {entry.review!.likes.count > 0 && (
+                  <span className="text-[11px] text-zinc-500 truncate max-w-[180px]">
+                    {entry.review!.likes.users.map((user) => user.name).join(', ')}
+                  </span>
+                )}
                 <button
                   onClick={() => handleLikeReview(entry.review!.id)}
                   disabled={likingReview === entry.review!.id}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-full text-sm transition-colors ${
-                    currentUserId && entry.review!.likes.users.some(user => user.id === currentUserId)
-                      ? 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                    currentUserId &&
+                    entry.review!.likes.users.some((user) => user.id === currentUserId)
+                      ? 'bg-sky-500/20 text-sky-300 border-sky-400/35'
+                      : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-100 hover:bg-white/[0.09]'
                   } ${!currentUserId ? 'opacity-50 cursor-not-allowed' : ''}`}
                   title={currentUserId ? 'Like this review' : 'Sign in to like reviews'}
                 >
                   {likingReview === entry.review!.id ? (
-                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
+                    <div className="animate-spin rounded-full h-3 w-3 border-2 border-current border-t-transparent" />
                   ) : (
-                    <ThumbsUp 
-                      size={14} 
-                      className={currentUserId && entry.review!.likes.users.some(user => user.id === currentUserId) ? 'fill-current' : ''}
+                    <ThumbsUp
+                      size={12}
+                      className={
+                        currentUserId &&
+                        entry.review!.likes.users.some((user) => user.id === currentUserId)
+                          ? 'fill-current'
+                          : ''
+                      }
                     />
                   )}
-                  <span>{entry.review!.likes.count}</span>
+                  <span className="font-mono-num">{entry.review!.likes.count}</span>
                 </button>
-                
-                {/* Show names of users who liked */}
-                {entry.review!.likes.count > 0 && (
-                  <span className="text-xs text-gray-500">
-                    Liked by {entry.review!.likes.users.map(user => user.name).join(', ')}
-                  </span>
-                )}
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Rating date if available and no review block showed it */}
-        {hasRating && (
-          <div className="text-xs text-gray-500">
-            Rated on {entry.rating?.createdAt ? new Date(entry.rating.createdAt).toLocaleDateString() : '—'}
-          </div>
-        )}
-
-        {/* Show message if user has neither review nor rating (shouldn't happen with current logic) */}
-        {!hasReview && !hasRating && (
-          <div className="text-gray-500 text-sm">
-            No review or rating available
           </div>
         )}
       </li>
@@ -326,70 +290,71 @@ export default function ReviewsModal({ movieId, movieTitle, currentUserId, onClo
   };
 
   return (
-    <div 
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 modal-backdrop"
+    <div
+      className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-50 p-4 modal-backdrop"
       data-modal-backdrop="true"
     >
-      <div 
+      <div
         ref={modalContentRef}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] animate-fade-in-up"
+        className="bg-[#13131c] border border-white/[0.1] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col animate-fade-in-up overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center p-4 border-b bg-gray-50 rounded-t-lg">
+        {/* Header */}
+        <div className="flex justify-between items-start gap-4 p-5 border-b border-white/[0.08] bg-white/[0.02]">
           <div>
-            <h2 className="text-xl font-bold text-gray-800">User Reviews & Ratings</h2>
-            <p className="text-sm text-gray-600">{movieTitle}</p>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-amber-400 font-semibold">
+              Circle Consensus
+            </p>
+            <h2 className="font-display text-2xl text-zinc-50 mt-0.5">{movieTitle}</h2>
             {movieInfo?.addedBy && (
-              <p className="text-xs text-gray-500 mt-1">
-                Added by {movieInfo.addedBy.name} on {new Date(movieInfo.createdAt).toLocaleDateString()}
+              <p className="text-xs text-zinc-500 mt-1">
+                Added by <span className="text-zinc-300">{movieInfo.addedBy.name}</span> on{' '}
+                {new Date(movieInfo.createdAt).toLocaleDateString()}
               </p>
             )}
           </div>
-          <button 
-            onClick={onClose} 
-            className="p-2 rounded-full hover:bg-gray-200 transition-colors"
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
             title="Close modal"
           >
-            <X size={24} />
+            <X size={20} />
           </button>
         </div>
-        
-        <div className="p-6 overflow-y-auto max-h-[calc(85vh-140px)]">
+
+        {/* Body */}
+        <div className="p-5 overflow-y-auto flex-1">
           {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-              <span className="ml-2 text-gray-600">Loading reviews and ratings...</span>
+            <div className="flex items-center justify-center py-12 gap-3 text-zinc-400 text-sm">
+              <div className="animate-spin rounded-full h-6 w-6 border-2 border-amber-400/20 border-t-amber-400" />
+              <span>Loading ratings & reviews...</span>
             </div>
           ) : userEntries.length === 0 ? (
-            <div className="text-center py-8">
-              <div className="text-gray-400 mb-2">
-                <MessageSquare size={48} className="mx-auto mb-4" />
-              </div>
-              <p className="text-gray-500">No reviews or ratings yet for this movie.</p>
-              <p className="text-sm text-gray-400 mt-2">Be the first to rate and review!</p>
+            <div className="text-center py-12">
+              <MessageSquare size={36} className="mx-auto mb-3 text-zinc-700" />
+              <p className="text-zinc-300 font-medium">No reviews or ratings yet</p>
+              <p className="text-xs text-zinc-500 mt-1">Be the first in your circle to grade it!</p>
             </div>
           ) : (
-            <div>
-              <div className="mb-4 text-sm text-gray-600 flex items-center gap-4">
-                <span className="flex items-center gap-1">
-                  <MessageSquare size={14} className="text-blue-500" />
-                  Review
-                </span>
-                <span className="flex items-center gap-1">
-                  <Star size={14} className="text-yellow-500" />
-                  Rating
-                </span>
-                <span className="ml-auto">
-                  {userEntries.length} user{userEntries.length !== 1 ? 's' : ''}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between text-xs text-zinc-500">
+                <div className="flex items-center gap-4">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Star size={12} className="text-amber-400" /> Grade
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <MessageSquare size={12} className="text-sky-400" /> Review
+                  </span>
+                </div>
+                <span className="font-mono-num">
+                  {userEntries.length} {userEntries.length === 1 ? 'member' : 'members'}
                 </span>
               </div>
-              <ul className="space-y-4">
-                {userEntries.map(renderUserEntry)}
-              </ul>
+              <ul className="space-y-3">{userEntries.map(renderUserEntry)}</ul>
             </div>
           )}
         </div>
       </div>
     </div>
   );
-} 
+}

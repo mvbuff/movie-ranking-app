@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useSession, signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { KeyRound, ArrowLeft } from 'lucide-react';
 
 export default function ChangePasswordPage() {
   const { data: session } = useSession();
@@ -10,13 +12,14 @@ export default function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const isForcedReset = session?.user?.passwordResetRequired;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    
+
     if (!newPassword) {
       setError('New password cannot be empty.');
       return;
@@ -26,6 +29,7 @@ export default function ChangePasswordPage() {
       return;
     }
 
+    setSubmitting(true);
     try {
       const response = await fetch('/api/account/password', {
         method: 'POST',
@@ -37,8 +41,7 @@ export default function ChangePasswordPage() {
       if (!response.ok) {
         throw new Error(data.error || 'Failed to change password.');
       }
-      
-      // Automatically sign the user in with their new password
+
       const signInResult = await signIn('credentials', {
         redirect: false,
         name: data.userName,
@@ -46,66 +49,104 @@ export default function ChangePasswordPage() {
       });
 
       if (signInResult?.ok) {
-        router.push('/'); // Redirect to dashboard on success
+        router.push('/');
       } else {
-        // If auto-login fails, redirect to login page for manual entry
         router.push('/login');
       }
-
     } catch (err) {
       if (err instanceof Error) {
         setError(err.message);
       } else {
         setError('An unknown error occurred.');
       }
+      setSubmitting(false);
     }
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-8">
-      <div className="w-full max-w-sm">
-        <h1 className="text-3xl font-bold text-center mb-6">
-            {isForcedReset ? 'Create a New Password' : 'Change Your Password'}
-        </h1>
-        {isForcedReset && (
-            <p className="text-center text-sm text-yellow-700 bg-yellow-100 p-3 rounded-md mb-4">
-                For your security, you must create a new password before proceeding.
-            </p>
+    <main className="min-h-screen bg-cinema-atmosphere flex flex-col items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-md space-y-6">
+        {!isForcedReset && (
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
+          >
+            <ArrowLeft size={14} /> Back to PeerRank
+          </Link>
         )}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {!isForcedReset && (
-            <div>
-                <label htmlFor="currentPassword">Current Password</label>
-                <input
-                id="currentPassword"
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                className="w-full p-2 border rounded-md"
-                />
+
+        <div className="glass-panel rounded-3xl p-7 sm:p-8 shadow-2xl shadow-black/60 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mx-auto">
+              <KeyRound size={22} className="text-amber-400" />
+            </div>
+            <h1 className="font-display text-3xl text-zinc-50 pt-1">
+              {isForcedReset ? 'Set New Password' : 'Change Password'}
+            </h1>
+          </div>
+
+          {isForcedReset && (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs text-center">
+              For your security, please set a new password before continuing.
             </div>
           )}
-          <div>
-            <label htmlFor="newPassword">New Password</label>
-            <input
-              id="newPassword"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              className="w-full p-2 border rounded-md"
-            />
-          </div>
-          {error && <p className="text-red-500 text-sm">{error}</p>}
-          <button
-            type="submit"
-            className="w-full px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg"
-          >
-            {isForcedReset ? 'Set New Password' : 'Change Password'}
-          </button>
-        </form>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {!isForcedReset && (
+              <div>
+                <label
+                  htmlFor="currentPassword"
+                  className="block text-xs font-medium text-zinc-400 mb-1.5"
+                >
+                  Current Password
+                </label>
+                <input
+                  id="currentPassword"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] focus:outline-none focus:border-amber-400/60"
+                />
+              </div>
+            )}
+            <div>
+              <label
+                htmlFor="newPassword"
+                className="block text-xs font-medium text-zinc-400 mb-1.5"
+              >
+                New Password
+              </label>
+              <input
+                id="newPassword"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] focus:outline-none focus:border-amber-400/60"
+              />
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {submitting
+                ? 'Updating...'
+                : isForcedReset
+                ? 'Set New Password'
+                : 'Update Password'}
+            </button>
+          </form>
+        </div>
       </div>
     </main>
   );
-} 
+}

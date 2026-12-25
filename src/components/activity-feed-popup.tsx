@@ -2,17 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { 
+import {
   Activity,
-  Film, 
-  Star, 
-  MessageSquare, 
-  Heart, 
+  Film,
+  Star,
+  MessageSquare,
+  Heart,
   Users,
   UserPlus,
-  Calendar,
+  Clock,
   X,
-  Trash2
+  Trash2,
 } from 'lucide-react';
 import { useClickOutside } from '@/hooks/useClickOutside';
 import { useUser } from '@/context/user-context';
@@ -49,14 +49,13 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingActivity, setDeletingActivity] = useState<string | null>(null);
-  
+
   const { isAdmin } = useUser();
   const { showToast } = useToast();
 
-  // Click outside to close functionality
   const modalContentRef = useClickOutside<HTMLDivElement>({
     onClickOutside: onClose,
-    enabled: isOpen
+    enabled: isOpen,
   });
 
   useEffect(() => {
@@ -85,21 +84,21 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
   const getActivityIcon = (type: string) => {
     switch (type) {
       case 'MOVIE_ADDED':
-        return <Film className="text-blue-500" size={14} />;
+        return <Film className="text-sky-400" size={14} />;
       case 'MOVIE_RATED':
-        return <Star className="text-yellow-500" size={14} />;
+        return <Star className="text-amber-400" size={14} />;
       case 'REVIEW_ADDED':
-        return <MessageSquare className="text-green-500" size={14} />;
+        return <MessageSquare className="text-emerald-400" size={14} />;
       case 'REVIEW_LIKED':
-        return <Heart className="text-red-500" size={14} />;
+        return <Heart className="text-rose-400" size={14} />;
       case 'FORUM_THREAD_CREATED':
-        return <Users className="text-purple-500" size={14} />;
+        return <Users className="text-purple-400" size={14} />;
       case 'FORUM_POST_ADDED':
-        return <MessageSquare className="text-purple-400" size={14} />;
+        return <MessageSquare className="text-purple-300" size={14} />;
       case 'USER_REGISTERED':
-        return <UserPlus className="text-emerald-500" size={14} />;
+        return <UserPlus className="text-emerald-400" size={14} />;
       default:
-        return <Activity className="text-gray-400" size={14} />;
+        return <Activity className="text-zinc-400" size={14} />;
     }
   };
 
@@ -112,7 +111,7 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
     if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m`;
     if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h`;
     if (diffInSeconds < 2592000) return `${Math.floor(diffInSeconds / 86400)}d`;
-    
+
     return date.toLocaleDateString();
   };
 
@@ -123,10 +122,8 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
     }
 
     setDeletingActivity(activityId);
-
-    // Optimistically remove from UI
     const previousActivities = [...activities];
-    setActivities(activities.filter(a => a.id !== activityId));
+    setActivities(activities.filter((a) => a.id !== activityId));
 
     try {
       const response = await fetch('/api/activities', {
@@ -138,13 +135,11 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
       if (response.ok) {
         showToast('Activity deleted successfully', 'success');
       } else {
-        // Revert optimistic update on failure
         setActivities(previousActivities);
         const result = await response.json();
         showToast(`Failed to delete activity: ${result.error}`, 'error');
       }
     } catch (error) {
-      // Revert optimistic update on error
       setActivities(previousActivities);
       console.error('Failed to delete activity:', error);
       showToast('Failed to delete activity', 'error');
@@ -156,27 +151,32 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
   if (!isOpen) return null;
 
   return (
-    <div 
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 modal-backdrop"
+    <div
+      className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-50 p-4 modal-backdrop"
       data-modal-backdrop="true"
     >
-      <div 
+      <div
         ref={modalContentRef}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-md max-h-[90vh] sm:max-h-[85vh] flex flex-col animate-fade-in-up"
+        className="bg-[#13131c] border border-white/[0.1] rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] flex flex-col animate-fade-in-up overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b bg-gray-50 rounded-t-lg flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <Activity className="text-gray-600" size={18} />
-            <h2 className="text-lg font-semibold text-gray-800">Recent Updates</h2>
+        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center">
+              <Activity className="text-amber-400" size={16} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-zinc-100">Recent Updates</h2>
+              <p className="text-[11px] text-zinc-500">Live pulse from your circle</p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-gray-200 transition-colors"
+            className="p-1.5 rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
             title="Close"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
@@ -185,44 +185,41 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
           {loading ? (
             <div className="space-y-3">
               {[...Array(5)].map((_, i) => (
-                <div key={i} className="animate-pulse">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 bg-gray-200 rounded-full flex-shrink-0"></div>
-                    <div className="flex-1 min-w-0">
-                      <div className="h-3 bg-gray-200 rounded w-3/4 mb-2"></div>
-                      <div className="h-2 bg-gray-200 rounded w-1/2"></div>
-                    </div>
+                <div key={i} className="animate-pulse flex items-start gap-3 p-2">
+                  <div className="w-8 h-8 bg-white/[0.07] rounded-full shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 bg-white/[0.07] rounded w-3/4" />
+                    <div className="h-2.5 bg-white/[0.05] rounded w-1/2" />
                   </div>
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="text-center py-8">
-              <Activity className="mx-auto mb-3 text-gray-400" size={32} />
-              <p className="text-red-600 text-sm mb-2">Error loading activities</p>
-              <p className="text-xs text-gray-500">{error}</p>
+            <div className="text-center py-10">
+              <Activity className="mx-auto mb-3 text-zinc-600" size={32} />
+              <p className="text-rose-400 text-sm mb-2">Error loading activities</p>
+              <p className="text-xs text-zinc-500">{error}</p>
               <button
                 onClick={fetchActivities}
-                className="mt-3 px-3 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600 transition-colors"
+                className="mt-4 px-4 py-1.5 bg-amber-500 text-zinc-950 font-semibold text-xs rounded-lg hover:bg-amber-400 transition-colors cursor-pointer"
               >
                 Retry
               </button>
             </div>
           ) : activities.length === 0 ? (
-            <div className="text-center py-8">
-              <Activity className="mx-auto mb-3 text-gray-400" size={32} />
-              <p className="text-gray-500 text-sm">No recent activities</p>
-              <p className="text-xs text-gray-400 mt-1">Check back later for community updates</p>
+            <div className="text-center py-10">
+              <Activity className="mx-auto mb-3 text-zinc-700" size={32} />
+              <p className="text-zinc-400 text-sm">No recent activities</p>
+              <p className="text-xs text-zinc-500 mt-1">Updates will appear as friends rate & review</p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {activities.map((activity) => (
-                <div 
-                  key={activity.id} 
-                  className="flex items-start gap-3 p-3 hover:bg-gray-50 rounded-lg transition-colors group"
+                <div
+                  key={activity.id}
+                  className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.05] transition-colors group"
                 >
-                  {/* User Avatar */}
-                  <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  <div className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/[0.1] flex items-center justify-center shrink-0 overflow-hidden">
                     {activity.user.image ? (
                       <Image
                         src={activity.user.image}
@@ -232,64 +229,61 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
                         className="rounded-full"
                       />
                     ) : (
-                      <span className="text-sm font-medium text-gray-600">
+                      <span className="text-xs font-bold text-amber-300">
                         {(activity.user.name || 'U').charAt(0).toUpperCase()}
                       </span>
                     )}
                   </div>
 
-                  {/* Activity Content */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start gap-2">
-                      <div className="mt-1 flex-shrink-0">{getActivityIcon(activity.type)}</div>
+                      <div className="mt-0.5 shrink-0">{getActivityIcon(activity.type)}</div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm text-gray-800 leading-relaxed">
-                          <span className="font-medium">{activity.user.name || 'Someone'}</span>{' '}
+                        <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                          <span className="font-semibold text-zinc-100">
+                            {activity.user.name || 'Someone'}
+                          </span>{' '}
                           {activity.description}
                         </p>
-                        
-                        {/* Movie Info */}
+
                         {activity.movie && (
-                          <div className="mt-2 flex items-center gap-2 p-2 bg-gray-50 rounded border">
+                          <div className="mt-2 flex items-center gap-2.5 p-2 rounded-lg bg-black/35 border border-white/[0.06]">
                             {activity.movie.posterUrl && (
-                              <div className="w-6 h-8 relative flex-shrink-0">
+                              <div className="w-7 h-10 relative shrink-0 rounded overflow-hidden">
                                 <Image
                                   src={activity.movie.posterUrl}
                                   alt={activity.movie.title}
                                   fill
-                                  className="object-cover rounded-sm"
+                                  className="object-cover"
                                 />
                               </div>
                             )}
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-medium text-gray-700 truncate">
+                              <p className="text-xs font-semibold text-zinc-200 truncate">
                                 {activity.movie.title}
                               </p>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-[11px] text-zinc-500 font-mono-num">
                                 {activity.movie.year} • {activity.movie.category}
                               </p>
                             </div>
                           </div>
                         )}
-                        
+
                         <div className="flex items-center justify-between mt-2">
-                          <div className="flex items-center gap-1">
-                            <Calendar size={10} className="text-gray-400 flex-shrink-0" />
-                            <span className="text-xs text-gray-500">
-                              {formatTimeAgo(activity.createdAt)}
-                            </span>
+                          <div className="flex items-center gap-1 text-[11px] text-zinc-500 font-mono-num">
+                            <Clock size={10} />
+                            <span>{formatTimeAgo(activity.createdAt)}</span>
                           </div>
-                          
-                          {/* Admin Delete Button */}
+
                           {isAdmin && (
                             <button
                               onClick={() => handleDeleteActivity(activity.id)}
                               disabled={deletingActivity === activity.id}
-                              className="opacity-0 group-hover:opacity-100 p-1 text-red-400 hover:text-red-600 transition-all disabled:opacity-50"
+                              className="opacity-60 group-hover:opacity-100 p-1 text-rose-400 hover:text-rose-300 transition-all disabled:opacity-50 cursor-pointer"
                               title="Delete activity (Admin only)"
                             >
                               {deletingActivity === activity.id ? (
-                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-red-500"></div>
+                                <div className="animate-spin rounded-full h-3 w-3 border-2 border-rose-400 border-t-transparent" />
                               ) : (
                                 <Trash2 size={12} />
                               )}
@@ -306,10 +300,10 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
         </div>
 
         {/* Footer */}
-        <div className="p-3 border-t bg-gray-50 text-center rounded-b-lg flex-shrink-0">
-          <p className="text-xs text-gray-500">Latest community activities • Tap outside to close</p>
+        <div className="px-4 py-3 border-t border-white/[0.07] bg-white/[0.02] text-center shrink-0">
+          <p className="text-[11px] text-zinc-500">Tap outside to close</p>
         </div>
       </div>
     </div>
   );
-} 
+}

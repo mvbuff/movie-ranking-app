@@ -1,10 +1,27 @@
 'use client';
 
-import { X, Search, MapPin, Utensils, Leaf, Filter, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import {
+  X,
+  Search,
+  MapPin,
+  Utensils,
+  Leaf,
+  Loader2,
+  Bookmark,
+  ArrowUpDown,
+  SlidersHorizontal,
+  RotateCcw,
+} from 'lucide-react';
 import { useDebounceArray } from '@/hooks/useDebounce';
 
 export type DietaryFilter = 'ALL' | 'VEG_ONLY' | 'NON_VEG_ONLY' | 'EATLIST';
-export type RestaurantSortKey = 'aggregateScore' | 'addedDate' | 'name' | 'vegRating' | 'nonVegRating';
+export type RestaurantSortKey =
+  | 'aggregateScore'
+  | 'addedDate'
+  | 'name'
+  | 'vegRating'
+  | 'nonVegRating';
 
 interface RestaurantFilterControlsProps {
   searchTerm: string;
@@ -28,18 +45,33 @@ interface RestaurantFilterControlsProps {
   onIgnoreVegForNonVegChange: (ignore: boolean) => void;
 }
 
-// Available cuisine options (matching the restaurant-search component)
 const cuisineOptions = [
-  'Indian', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'American', 
-  'Mediterranean', 'French', 'Korean', 'Vietnamese', 'Lebanese', 'Turkish',
-  'Brazilian', 'Greek', 'Spanish', 'Ethiopian', 'Moroccan', 'Other'
+  'Indian',
+  'Chinese',
+  'Italian',
+  'Mexican',
+  'Thai',
+  'Japanese',
+  'American',
+  'Mediterranean',
+  'French',
+  'Korean',
+  'Vietnamese',
+  'Lebanese',
+  'Turkish',
+  'Brazilian',
+  'Greek',
+  'Spanish',
+  'Ethiopian',
+  'Moroccan',
+  'Other',
 ];
 
 const dietaryOptions = [
-  { id: 'ALL' as const, name: 'All Restaurants', icon: '🍽️' },
-  { id: 'VEG_ONLY' as const, name: 'Veg Available Only', icon: '🌱' },
-  { id: 'NON_VEG_ONLY' as const, name: 'Non-Veg Available Only', icon: '🍖' },
-  { id: 'EATLIST' as const, name: 'Eat List', icon: '📝' },
+  { id: 'ALL' as const, name: 'All Spots' },
+  { id: 'VEG_ONLY' as const, name: 'Pure Veg' },
+  { id: 'NON_VEG_ONLY' as const, name: 'Non-Veg' },
+  { id: 'EATLIST' as const, name: 'Eat List' },
 ];
 
 export default function RestaurantFilterControls({
@@ -63,167 +95,81 @@ export default function RestaurantFilterControls({
   ignoreVegForNonVeg,
   onIgnoreVegForNonVegChange,
 }: RestaurantFilterControlsProps) {
-  // Check if any values are currently being debounced
+  const [showAdvancedThresholds, setShowAdvancedThresholds] = useState(false);
+
   const [currentSearch, debouncedSearch] = useDebounceArray(searchTerm, 300);
   const [currentLocation, debouncedLocation] = useDebounceArray(locationFilter, 300);
   const [currentVegScore, debouncedVegScore] = useDebounceArray(vegScoreThreshold, 500);
   const [currentNonVegScore, debouncedNonVegScore] = useDebounceArray(nonVegScoreThreshold, 500);
-  
-  const isSearching = currentSearch !== debouncedSearch || 
-                     currentLocation !== debouncedLocation || 
-                     currentVegScore !== debouncedVegScore || 
-                     currentNonVegScore !== debouncedNonVegScore;
-  return (
-    <div className="w-full bg-white rounded-lg shadow-sm border p-6">
-      {readOnlyMode && (
-        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-          <p className="text-amber-800 text-sm">
-            🔒 You&apos;re viewing in read-only mode. Sign in to add restaurants and rate them.
-          </p>
-        </div>
-      )}
-      
-      <div className="space-y-6">
-        {/* Search Bar */}
-        <div>
-          <label htmlFor="restaurant-search" className="block text-sm font-medium text-gray-700 mb-2">
-            <div className="flex items-center gap-2">
-              {isSearching ? (
-                <Loader2 size={16} className="animate-spin text-blue-500" />
-              ) : (
-                <Search size={16} />
-              )}
-              Search Restaurants
-              {isSearching && <span className="text-xs text-blue-500">(updating...)</span>}
-            </div>
-          </label>
-          <div className="relative">
-            <input
-              id="restaurant-search"
-              type="text"
-              value={searchTerm}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search by name, cuisine, location, address..."
-              className="w-full p-3 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => onSearchChange('')}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 transition-colors"
-                title="Clear search"
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-        </div>
 
-        {/* Dietary Filter Pills */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-3">
-            <div className="flex items-center gap-2">
-              <Filter size={16} />
-              Dietary Preferences
-            </div>
-          </label>
-          <div className="flex items-center gap-2 flex-wrap">
-            {dietaryOptions.map(({ id, name, icon }) => (
+  const isSearching =
+    currentSearch !== debouncedSearch ||
+    currentLocation !== debouncedLocation ||
+    currentVegScore !== debouncedVegScore ||
+    currentNonVegScore !== debouncedNonVegScore;
+
+  const hasActiveFilters =
+    searchTerm !== '' ||
+    cuisineFilter !== '' ||
+    locationFilter !== '' ||
+    dietaryFilter !== 'ALL' ||
+    vegScoreThreshold !== 3 ||
+    nonVegScoreThreshold !== 3 ||
+    ignoreNonVegForVeg ||
+    ignoreVegForNonVeg;
+
+  return (
+    <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl shadow-black/30">
+      {/* Top Row: Dietary Pills + Advanced Thresholds Toggle + Reset */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {dietaryOptions.map(({ id, name }) => {
+            if (readOnlyMode && id === 'EATLIST') return null;
+            const isActive = dietaryFilter === id;
+            const activeClass =
+              id === 'VEG_ONLY'
+                ? 'bg-emerald-500 text-zinc-950 border-emerald-400 shadow-[0_0_18px_-4px_rgba(16,185,129,0.6)]'
+                : id === 'NON_VEG_ONLY'
+                ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_18px_-4px_rgba(244,63,94,0.6)]'
+                : id === 'EATLIST'
+                ? 'bg-sky-500/25 text-sky-200 border-sky-400/45'
+                : 'bg-emerald-400 text-zinc-950 border-emerald-300 shadow-[0_0_18px_-4px_rgba(52,211,153,0.55)]';
+
+            return (
               <button
                 key={id}
                 onClick={() => onDietaryFilterChange(id)}
-                className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
-                  dietaryFilter === id
-                    ? id === 'VEG_ONLY'
-                      ? 'bg-green-600 text-white shadow'
-                      : id === 'NON_VEG_ONLY'
-                      ? 'bg-red-600 text-white shadow'
-                      : 'bg-gray-600 text-white shadow'
-                    : id === 'VEG_ONLY'
-                    ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                    : id === 'NON_VEG_ONLY'
-                    ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-full border transition-all cursor-pointer ${
+                  isActive
+                    ? activeClass
+                    : 'bg-white/[0.03] text-zinc-400 border-white/[0.07] hover:text-zinc-100 hover:bg-white/[0.07]'
                 }`}
               >
-                {icon} {name}
+                {id === 'VEG_ONLY' && <Leaf size={13} />}
+                {id === 'NON_VEG_ONLY' && <Utensils size={13} />}
+                {id === 'EATLIST' && <Bookmark size={13} />}
+                <span>{name}</span>
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
-        {/* Filter Row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Cuisine Filter */}
-          <div>
-            <label htmlFor="cuisine-filter" className="block text-sm font-medium text-gray-700 mb-2">
-              <div className="flex items-center gap-2">
-                <Utensils size={16} />
-                Cuisine Type
-              </div>
-            </label>
-            <select
-              id="cuisine-filter"
-              value={cuisineFilter}
-              onChange={(e) => onCuisineFilterChange(e.target.value)}
-              className="w-full p-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-green-500"
+        <div className="flex items-center gap-2">
+          {!readOnlyMode && (
+            <button
+              onClick={() => setShowAdvancedThresholds((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                showAdvancedThresholds || vegScoreThreshold > 3 || nonVegScoreThreshold > 3
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                  : 'bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-200'
+              }`}
             >
-              <option value="">All Cuisines</option>
-              {cuisineOptions.map(cuisine => (
-                <option key={cuisine} value={cuisine}>{cuisine}</option>
-              ))}
-            </select>
-          </div>
+              <SlidersHorizontal size={13} />
+              <span>Score Sliders</span>
+            </button>
+          )}
 
-          {/* Location Filter */}
-          <div>
-            <label htmlFor="location-filter" className="block text-sm font-medium text-gray-700 mb-2">
-              <div className="flex items-center gap-2">
-                <MapPin size={16} />
-                Location
-              </div>
-            </label>
-            <div className="relative">
-              <input
-                id="location-filter"
-                type="text"
-                value={locationFilter}
-                onChange={(e) => onLocationFilterChange(e.target.value)}
-                placeholder="Filter by location..."
-                className="w-full p-2 pr-8 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-              />
-              {locationFilter && (
-                <button
-                  onClick={() => onLocationFilterChange('')}
-                  className="absolute right-2 top-1/2 transform -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 transition-colors"
-                  title="Clear location filter"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Sort By */}
-          <div>
-            <label htmlFor="sort-by" className="block text-sm font-medium text-gray-700 mb-2">
-              📊 Sort By
-            </label>
-            <select 
-              id="sort-by"
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value as RestaurantSortKey)}
-              className="w-full p-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-green-500"
-            >
-              <option value="aggregateScore">{readOnlyMode ? 'Community Score' : 'Friend Score'}</option>
-              <option value="vegRating">Veg Rating</option>
-              <option value="nonVegRating">Non-Veg Rating</option>
-              <option value="name">Name (A-Z)</option>
-              <option value="addedDate">Recently Added</option>
-            </select>
-          </div>
-
-          {/* Clear All Filters */}
-          <div className="flex items-end">
+          {hasActiveFilters && (
             <button
               onClick={() => {
                 onSearchChange('');
@@ -235,119 +181,186 @@ export default function RestaurantFilterControls({
                 onIgnoreNonVegForVegChange(false);
                 onIgnoreVegForNonVegChange(false);
               }}
-              className="w-full p-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 border border-white/[0.08] transition-colors cursor-pointer"
             >
-              Clear All
+              <RotateCcw size={12} />
+              <span>Reset</span>
             </button>
-          </div>
+          )}
         </div>
-
-        {/* Score Thresholds */}
-        {!readOnlyMode && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t">
-            {/* Veg Score Threshold */}
-            <div>
-              <label htmlFor="veg-score-threshold" className="block text-sm font-medium text-gray-700 mb-2">
-                <div className="flex items-center gap-2">
-                  <Leaf className="text-green-600" size={16} />
-                  Min. Veg Score: {vegScoreThreshold}/10
-                  {currentVegScore !== debouncedVegScore && (
-                    <Loader2 size={12} className="animate-spin text-blue-500" />
-                  )}
-                </div>
-              </label>
-              <input
-                id="veg-score-threshold"
-                type="range"
-                min="3"
-                max="10"
-                step="1"
-                value={vegScoreThreshold}
-                onChange={(e) => onVegScoreThresholdChange(parseFloat(e.target.value))}
-                className="w-full h-2 bg-green-100 rounded-lg appearance-none cursor-pointer slider-green"
-              />
-              <div className="flex justify-between text-xs text-gray-500 mt-1">
-                <span>3</span>
-                <span>10</span>
-              </div>
-              
-              {/* Ignore Non-Veg Ratings Checkbox */}
-              <div className="flex items-center gap-2 mt-2">
-                <input
-                  id="ignore-nonveg-for-veg"
-                  type="checkbox"
-                  checked={ignoreNonVegForVeg}
-                  onChange={(e) => onIgnoreNonVegForVegChange(e.target.checked)}
-                  className="w-4 h-4 text-green-600 bg-gray-100 border-gray-300 rounded focus:ring-green-500"
-                />
-                <label htmlFor="ignore-nonveg-for-veg" className="text-xs text-gray-600">
-                  Ignore non-veg ratings when filtering veg options
-                </label>
-              </div>
-            </div>
-
-            {/* Non-Veg Score Threshold */}
-            <div>
-              <label htmlFor="nonveg-score-threshold" className="block text-sm font-medium text-gray-700 mb-2">
-                <div className="flex items-center gap-2">
-                  <Utensils className="text-red-600" size={16} />
-                  Min. Non-Veg Score: {nonVegScoreThreshold}/10
-                  {currentNonVegScore !== debouncedNonVegScore && (
-                    <Loader2 size={12} className="animate-spin text-blue-500" />
-                  )}
-                </div>
-              </label>
-              <input
-                id="nonveg-score-threshold"
-                type="range"
-                min="3"
-                max="10"
-                step="1"
-                value={nonVegScoreThreshold}
-                onChange={(e) => onNonVegScoreThresholdChange(parseFloat(e.target.value))}
-                className="w-full h-2 bg-red-100 rounded-lg appearance-none cursor-pointer slider-red"
-              />
-              <div className="flex justify-between text-xs text-gray-500 mt-1">
-                <span>3</span>
-                <span>10</span>
-              </div>
-              
-              {/* Ignore Veg Ratings Checkbox */}
-              <div className="flex items-center gap-2 mt-2">
-                <input
-                  id="ignore-veg-for-nonveg"
-                  type="checkbox"
-                  checked={ignoreVegForNonVeg}
-                  onChange={(e) => onIgnoreVegForNonVegChange(e.target.checked)}
-                  className="w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500"
-                />
-                <label htmlFor="ignore-veg-for-nonveg" className="text-xs text-gray-600">
-                  Ignore veg ratings when filtering non-veg options
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      <style jsx>{`
-        .slider-green::-webkit-slider-thumb {
-          appearance: none;
-          height: 16px;
-          width: 16px;
-          border-radius: 50%;
-          background: #059669;
-          cursor: pointer;
-        }
-        .slider-red::-webkit-slider-thumb {
-          appearance: none;
-          height: 16px;
-          width: 16px;
-          border-radius: 50%;
-          background: #dc2626;
-          cursor: pointer;
-        }
-      `}</style>
+      {/* Main Search + Filter Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-white/[0.06]">
+        {/* Search */}
+        <div className="relative">
+          {isSearching ? (
+            <Loader2
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-400 animate-spin pointer-events-none"
+            />
+          ) : (
+            <Search
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+            />
+          )}
+          <input
+            id="restaurant-search"
+            type="text"
+            value={searchTerm}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search name, dish, address..."
+            className="w-full pl-10 pr-8 py-2.5 text-sm rounded-xl bg-black/40 border border-white/[0.08] placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/15"
+          />
+          {searchTerm && (
+            <button
+              onClick={() => onSearchChange('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              title="Clear search"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        {/* Cuisine */}
+        <div className="relative">
+          <Utensils
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+          />
+          <select
+            id="cuisine-filter"
+            value={cuisineFilter}
+            onChange={(e) => onCuisineFilterChange(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-black/40 border border-white/[0.08] text-zinc-100 focus:outline-none focus:border-emerald-400/50 cursor-pointer"
+          >
+            <option value="">All Cuisines</option>
+            {cuisineOptions.map((cuisine) => (
+              <option key={cuisine} value={cuisine}>
+                {cuisine}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Location */}
+        <div className="relative">
+          <MapPin
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+          />
+          <input
+            id="location-filter"
+            type="text"
+            value={locationFilter}
+            onChange={(e) => onLocationFilterChange(e.target.value)}
+            placeholder="Filter by neighborhood / city..."
+            className="w-full pl-10 pr-8 py-2.5 text-sm rounded-xl bg-black/40 border border-white/[0.08] placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400/50"
+          />
+          {locationFilter && (
+            <button
+              onClick={() => onLocationFilterChange('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              title="Clear location filter"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        {/* Sort By */}
+        <div className="relative">
+          <ArrowUpDown
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+          />
+          <select
+            id="sort-by"
+            value={sortBy}
+            onChange={(e) => onSortChange(e.target.value as RestaurantSortKey)}
+            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-black/40 border border-white/[0.08] text-zinc-100 focus:outline-none focus:border-emerald-400/50 cursor-pointer"
+          >
+            <option value="addedDate">Sort: Recently Added</option>
+            <option value="aggregateScore">
+              Sort: {readOnlyMode ? 'Community Score' : 'Friend Score'}
+            </option>
+            <option value="vegRating">Sort: Veg Rating</option>
+            <option value="nonVegRating">Sort: Non-Veg Rating</option>
+            <option value="name">Sort: Name (A-Z)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Expandable Veg / Non-Veg Thresholds */}
+      {!readOnlyMode && showAdvancedThresholds && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-white/[0.06] animate-fade-in-down">
+          {/* Veg Score */}
+          <div className="p-3.5 rounded-xl bg-emerald-500/[0.05] border border-emerald-400/20 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                <Leaf size={14} /> Min. Veg Score
+              </span>
+              <span className="font-mono-num font-bold text-emerald-200">
+                {vegScoreThreshold}/10
+              </span>
+            </div>
+            <input
+              id="veg-score-threshold"
+              type="range"
+              min="3"
+              max="10"
+              step="1"
+              value={vegScoreThreshold}
+              onChange={(e) => onVegScoreThresholdChange(parseFloat(e.target.value))}
+              className="veg-slider w-full cursor-pointer"
+            />
+            <label className="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
+              <input
+                id="ignore-nonveg-for-veg"
+                type="checkbox"
+                checked={ignoreNonVegForVeg}
+                onChange={(e) => onIgnoreNonVegForVegChange(e.target.checked)}
+                className="rounded border-white/20 bg-black/50 accent-emerald-500"
+              />
+              <span>Ignore non-veg ratings when ranking veg options</span>
+            </label>
+          </div>
+
+          {/* Non-Veg Score */}
+          <div className="p-3.5 rounded-xl bg-rose-500/[0.05] border border-rose-400/20 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-rose-300">
+                <Utensils size={14} /> Min. Non-Veg Score
+              </span>
+              <span className="font-mono-num font-bold text-rose-200">
+                {nonVegScoreThreshold}/10
+              </span>
+            </div>
+            <input
+              id="nonveg-score-threshold"
+              type="range"
+              min="3"
+              max="10"
+              step="1"
+              value={nonVegScoreThreshold}
+              onChange={(e) => onNonVegScoreThresholdChange(parseFloat(e.target.value))}
+              className="nonveg-slider w-full cursor-pointer"
+            />
+            <label className="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
+              <input
+                id="ignore-veg-for-nonveg"
+                type="checkbox"
+                checked={ignoreVegForNonVeg}
+                onChange={(e) => onIgnoreVegForNonVegChange(e.target.checked)}
+                className="rounded border-white/20 bg-black/50 accent-rose-500"
+              />
+              <span>Ignore veg ratings when ranking non-veg options</span>
+            </label>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

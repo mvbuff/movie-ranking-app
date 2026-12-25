@@ -7,9 +7,8 @@ import type { Category } from './filter-controls';
 import { useToast } from '@/context/toast-context';
 import CustomRatingInput from './custom-rating';
 import { getScore, getGradeFromScore, LetterGrade, Modifier } from '@/lib/rating-system';
-import { X } from 'lucide-react';
+import { X, Search, Plus, Film, Tv, FileText, Layers, Sparkles } from 'lucide-react';
 
-// TMDb Season data structure
 interface TMDbSeason {
   season_number: number;
   name: string;
@@ -18,32 +17,23 @@ interface TMDbSeason {
   poster_path: string | null;
 }
 
-// Combined type for movies and TV shows from TMDb
 interface SearchResult {
   id: number;
-  title?: string; // For movies
-  name?: string; // For TV shows
-  release_date?: string; // For movies
-  first_air_date?: string; // For TV shows
+  title?: string;
+  name?: string;
+  release_date?: string;
+  first_air_date?: string;
   poster_path: string | null;
-  media_type: 'movie' | 'tv' | 'person' | 'season'; // Added 'season' type
+  media_type: 'movie' | 'tv' | 'person' | 'season';
   vote_average?: number;
   vote_count?: number;
-  original_language?: string; // For detecting language/origin
-  // Season-specific fields
+  original_language?: string;
   season_number?: number;
   episode_count?: number;
   air_date?: string;
-  parent_show_id?: number; // Reference to the main show
-  parent_show_name?: string; // Name of the parent show
-  // TMDb 'multi' search can also return 'person'. We'll filter them out.
+  parent_show_id?: number;
+  parent_show_name?: string;
 }
-
-// Map TMDb genre IDs to our categories
-// const DOCUMENTARY_GENRE_ID = 99;
-
-// No longer need this automatic categorization logic
-// function getCategory(...) { ... }
 
 interface MovieSearchProps {
   onItemAdded: () => void;
@@ -56,17 +46,15 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
   const { currentUser } = useUser();
   const { showToast } = useToast();
 
-  // State for the two-step add process //
   const [itemToReview, setItemToReview] = useState<SearchResult | null>(null);
   const [reviewText, setReviewText] = useState('');
   const [showManualForm, setShowManualForm] = useState(false);
-  // New state for the integrated rating
   const [selectedGrade, setSelectedGrade] = useState<LetterGrade | null>(null);
   const [selectedModifier, setSelectedModifier] = useState<Modifier | null>(null);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!query) return;
+    if (!query.trim()) return;
 
     setLoading(true);
     setResults([]);
@@ -78,7 +66,7 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
         throw new Error(errorData.error || 'Failed to fetch search results');
       }
       const data: SearchResult[] = await response.json();
-      const validResults = data.filter(item => item.media_type !== 'person' && item.poster_path);
+      const validResults = data.filter((item) => item.media_type !== 'person' && item.poster_path);
       setResults(validResults);
       if (validResults.length === 0) {
         showToast('No relevant movies or series found.', 'info');
@@ -97,24 +85,26 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
 
   const handleShowSeasons = async (item: SearchResult) => {
     if (item.media_type !== 'tv') return;
-    
+
     setLoading(true);
-    
+
     try {
-      // Fetch season data from TMDB
-      const response = await fetch(`https://api.themoviedb.org/3/tv/${item.id}?api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY || 'bd2956b340db3fe2173a5423cc908c84'}`);
+      const response = await fetch(
+        `https://api.themoviedb.org/3/tv/${item.id}?api_key=${
+          process.env.NEXT_PUBLIC_TMDB_API_KEY || 'bd2956b340db3fe2173a5423cc908c84'
+        }`
+      );
       if (!response.ok) {
         throw new Error('Failed to fetch season data');
       }
-      
+
       const showData = await response.json();
       const showTitle = item.title || item.name || 'Unknown Show';
-      
-      // Convert seasons to SearchResult format
+
       const seasonResults: SearchResult[] = showData.seasons
-        .filter((season: TMDbSeason) => season.season_number > 0) // Skip season 0 (specials)
+        .filter((season: TMDbSeason) => season.season_number > 0)
         .map((season: TMDbSeason) => ({
-          id: parseInt(`${item.id}${season.season_number.toString().padStart(2, '0')}`), // Unique ID for season
+          id: parseInt(`${item.id}${season.season_number.toString().padStart(2, '0')}`),
           title: `${showTitle} - ${season.name}`,
           name: `${showTitle} - ${season.name}`,
           release_date: season.air_date,
@@ -128,18 +118,15 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
           episode_count: season.episode_count,
           air_date: season.air_date,
           parent_show_id: item.id,
-          parent_show_name: showTitle
+          parent_show_name: showTitle,
         }));
-      
-      // Replace search results with seasons
+
       setResults(seasonResults);
-      setItemToReview(null); // Close any open review modal
-      // Clear rating state when showing seasons
+      setItemToReview(null);
       setSelectedGrade(null);
       setSelectedModifier(null);
-      
+
       showToast(`Found ${seasonResults.length} seasons for ${showTitle}`, 'success');
-      
     } catch (error) {
       console.error('Failed to fetch seasons:', error);
       showToast('Failed to load seasons', 'error');
@@ -151,24 +138,23 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
   const handleSubmit = async (category: Category) => {
     if (!itemToReview || !currentUser) {
       showToast('Something went wrong, please try again.', 'error');
-        return;
+      return;
     }
-    
+
     const title = itemToReview.title || itemToReview.name;
-    const releaseDate = itemToReview.release_date || itemToReview.first_air_date || itemToReview.air_date;
+    const releaseDate =
+      itemToReview.release_date || itemToReview.first_air_date || itemToReview.air_date;
     const ratingScore = selectedGrade ? getScore(selectedGrade, selectedModifier) : 0;
-    
-    // Handle season entries differently
+
     const isSeasonEntry = itemToReview.media_type === 'season';
-    const tmdbId = isSeasonEntry 
-      ? `${itemToReview.parent_show_id}-s${itemToReview.season_number}` 
+    const tmdbId = isSeasonEntry
+      ? `${itemToReview.parent_show_id}-s${itemToReview.season_number}`
       : String(itemToReview.id);
 
     try {
       let movieResponse;
-      
+
       if (isSeasonEntry) {
-        // Step 1: Add season using the tv-seasons endpoint
         movieResponse = await fetch('/api/tv-seasons', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -179,7 +165,6 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
           }),
         });
       } else {
-        // Step 1: Add the movie to the global database.
         movieResponse = await fetch('/api/movies', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -187,7 +172,9 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
             tmdbId: tmdbId,
             title: title,
             year: releaseDate ? parseInt(releaseDate.substring(0, 4), 10) : 0,
-            posterUrl: itemToReview.poster_path ? `https://image.tmdb.org/t/p/w500${itemToReview.poster_path}` : null,
+            posterUrl: itemToReview.poster_path
+              ? `https://image.tmdb.org/t/p/w500${itemToReview.poster_path}`
+              : null,
             category: category,
             tmdbRating: itemToReview.vote_average,
             tmdbVoteCount: itemToReview.vote_count,
@@ -202,18 +189,8 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
         throw new Error(movieData.error || 'Failed to add item');
       }
 
-      // Handle different response structures for seasons vs movies
       const movieId = isSeasonEntry ? movieData.season?.id || movieData.id : movieData.id;
-      const isNewMovie = movieResponse.status === 201;
-      
-      // Log activity on client side for debugging
-      if (isNewMovie) {
-        console.log(`✅ Movie "${title}" added successfully! Activity should be logged.`);
-      } else {
-        console.log(`ℹ️ Movie "${title}" already exists in database.`);
-      }
 
-      // Step 2: If a rating was given, submit it.
       if (ratingScore > 0) {
         await fetch('/api/ratings', {
           method: 'POST',
@@ -226,7 +203,6 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
         });
       }
 
-      // Step 3: If review text exists, submit it.
       if (reviewText.trim()) {
         const reviewResponse = await fetch('/api/reviews', {
           method: 'POST',
@@ -242,18 +218,17 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
           throw new Error(reviewError.error || 'Failed to submit review.');
         }
       }
-      
+
       showToast(`'${title}' was added successfully!`, 'success');
-      setItemToReview(null); // Reset the selection view
+      setItemToReview(null);
       setReviewText('');
-      // Clear rating state after successful submission
       setSelectedGrade(null);
       setSelectedModifier(null);
-      setResults([]); // Clear search results from the UI
-      setQuery(''); // Clear search query
-      onItemAdded(); // Trigger the main movie list to refresh
+      setResults([]);
+      setQuery('');
+      onItemAdded();
     } catch (error: unknown) {
-       if (error instanceof Error) {
+      if (error instanceof Error) {
         showToast(error.message, 'error');
       } else {
         showToast('An unknown error occurred while adding the item.', 'error');
@@ -275,14 +250,13 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
     }
 
     try {
-       // Step 1: Add the movie to the global database.
       const movieResponse = await fetch('/api/movies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
           category,
-          year: 0, // Explicitly send 0 for year
+          year: 0,
           userId: currentUser?.id,
         }),
       });
@@ -292,7 +266,6 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
         throw new Error(movieData.error || 'Failed to add item');
       }
 
-       // Step 2: If review text exists, submit it.
       if (review.trim() && currentUser) {
         await fetch('/api/reviews', {
           method: 'POST',
@@ -304,11 +277,10 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
           }),
         });
       }
-      
+
       showToast(`'${title}' was added successfully!`, 'success');
       setShowManualForm(false);
-      onItemAdded(); // Trigger the main movie list to refresh
-
+      onItemAdded();
     } catch (error) {
       if (error instanceof Error) {
         showToast(error.message, 'error');
@@ -319,187 +291,289 @@ export default function MovieSearch({ onItemAdded }: MovieSearchProps) {
   };
 
   return (
-    <div className="w-full mx-auto">
-      <form onSubmit={handleSearch} className="flex gap-2 mb-4">
-        <div className="relative flex-grow">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Add new movie/series to database..."
-            className="w-full p-2 pr-8 border rounded-l-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="absolute right-2 top-1/2 transform -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 transition-colors"
-              title="Clear search"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-        <button type="submit" disabled={loading} className="px-6 py-2 bg-blue-600 text-white rounded-r-md hover:bg-blue-700 disabled:bg-gray-400">
-          {loading ? 'Searching...' : 'Search'}
-        </button>
-      </form>
+    <div className="glass-panel rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/30 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <form onSubmit={handleSearch} className="flex-1 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400/80 pointer-events-none"
+            />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search TMDB to add a new movie, series, or documentary..."
+              className="w-full pl-10 pr-9 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/60 focus:ring-2 focus:ring-amber-400/20 transition-all"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
+                title="Clear search"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            disabled={loading || !query.trim()}
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-all shadow-lg shadow-amber-500/20 disabled:opacity-45 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+          >
+            {loading ? 'Searching...' : 'Find'}
+          </button>
+        </form>
 
-      <div className="text-center mb-6">
-        <button 
+        <button
+          type="button"
           onClick={() => setShowManualForm(!showManualForm)}
-          className="text-sm text-blue-600 hover:underline"
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-white/[0.04] hover:bg-white/[0.09] text-zinc-300 border border-white/[0.08] transition-colors shrink-0 cursor-pointer"
         >
-          {showManualForm ? 'Cancel Manual Add' : 'Can\'t find a movie? Add it manually.'}
+          <Plus size={15} />
+          <span>{showManualForm ? 'Hide Manual Form' : 'Add Manually'}</span>
         </button>
       </div>
 
+      {/* Manual Add Form */}
       {showManualForm && (
-        <form onSubmit={handleManualAdd} className="p-4 border rounded-lg bg-gray-50 mb-6 space-y-4">
-          <h3 className="text-lg font-semibold">Manually Add an Entry</h3>
-          <div>
-            <label htmlFor="title" className="block text-sm font-medium">Title</label>
-            <input type="text" name="title" id="title" required className="w-full p-2 border rounded-md" />
+        <form
+          onSubmit={handleManualAdd}
+          className="p-4 sm:p-5 rounded-xl bg-black/40 border border-white/[0.08] space-y-4 animate-fade-in-down"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+              <Sparkles size={15} className="text-amber-400" />
+              Add Entry Manually
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowManualForm(false)}
+              className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="title" className="block text-xs font-medium text-zinc-400 mb-1">
+                Title *
+              </label>
+              <input
+                type="text"
+                name="title"
+                id="title"
+                required
+                placeholder="Enter title..."
+                className="w-full px-3 py-2 text-sm rounded-xl bg-zinc-950/80 border border-white/[0.09] focus:outline-none focus:border-amber-400/60"
+              />
+            </div>
+            <div>
+              <label htmlFor="category" className="block text-xs font-medium text-zinc-400 mb-1">
+                Category *
+              </label>
+              <select
+                name="category"
+                id="category"
+                required
+                className="w-full px-3 py-2 text-sm rounded-xl bg-zinc-950/80 border border-white/[0.09] focus:outline-none focus:border-amber-400/60"
+              >
+                <option value="MOVIE">Movie</option>
+                <option value="SERIES">Series</option>
+                <option value="DOCUMENTARY">Documentary</option>
+              </select>
+            </div>
           </div>
           <div>
-            <label htmlFor="category" className="block text-sm font-medium">Category</label>
-            <select name="category" id="category" required className="w-full p-2 border rounded-md bg-white">
-              <option value="MOVIE">Movie</option>
-              <option value="SERIES">Series</option>
-              <option value="DOCUMENTARY">Documentary</option>
-            </select>
+            <label htmlFor="review" className="block text-xs font-medium text-zinc-400 mb-1">
+              Quick Note / Review (Optional)
+            </label>
+            <textarea
+              name="review"
+              id="review"
+              maxLength={100}
+              rows={2}
+              placeholder="Share a brief first impression..."
+              className="w-full px-3 py-2 text-sm rounded-xl bg-zinc-950/80 border border-white/[0.09] focus:outline-none focus:border-amber-400/60 resize-none"
+            />
           </div>
-           <div>
-            <label htmlFor="review" className="block text-sm font-medium">Review (Optional)</label>
-            <textarea name="review" id="review" maxLength={100} className="w-full p-2 border rounded-md"></textarea>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-colors cursor-pointer"
+            >
+              Save Entry
+            </button>
           </div>
-          <button type="submit" className="w-full px-6 py-2 bg-green-600 text-white font-semibold rounded-lg">Add Manual Entry</button>
         </form>
       )}
 
+      {/* Search Results Grid */}
       {results.length > 0 && (
-        <div className="mb-6 text-center">
-          <button 
-            onClick={() => {
-              setResults([]);
-              setQuery('');
-              setItemToReview(null);
-              setReviewText('');
-              // Clear rating state when closing search results
-              setSelectedGrade(null);
-              setSelectedModifier(null);
-            }}
-            className="px-6 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
-          >
-            Close Search Results
-          </button>
-        </div>
-      )}
+        <div className="pt-2 space-y-4 animate-fade-in-down">
+          <div className="flex items-center justify-between">
+            <p className="text-xs uppercase tracking-[0.14em] text-zinc-400 font-semibold">
+              TMDB Results ({results.length})
+            </p>
+            <button
+              onClick={() => {
+                setResults([]);
+                setQuery('');
+                setItemToReview(null);
+                setReviewText('');
+                setSelectedGrade(null);
+                setSelectedModifier(null);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 transition-colors cursor-pointer"
+            >
+              <X size={13} />
+              Close Results
+            </button>
+          </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-        {results.map((item) => {
-            const title = item.title || item.name;
-            const year = item.release_date || item.first_air_date || item.air_date;
-            const isSeasonEntry = item.media_type === 'season';
-            
-            return (
-              <div key={item.id} className="bg-white border rounded-lg shadow-md overflow-hidden flex flex-col">
-                <div className="relative h-48">
-                  <Image
-                    src={`https://image.tmdb.org/t/p/w500${item.poster_path}`} 
-                    alt={title ?? 'Movie Poster'}
-                    layout="fill"
-                    objectFit="cover"
-                  />
-                  {/* Season indicator badge */}
-                  {isSeasonEntry && (
-                    <div className="absolute top-2 left-2 bg-green-600 text-white text-xs font-bold px-2 py-1 rounded">
-                      S{item.season_number}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {results.map((item) => {
+              const title = item.title || item.name;
+              const year = item.release_date || item.first_air_date || item.air_date;
+              const isSeasonEntry = item.media_type === 'season';
+              const isReviewing = itemToReview?.id === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`glass-card rounded-2xl overflow-hidden flex flex-col transition-all ${
+                    isReviewing
+                      ? 'ring-2 ring-amber-400/70 col-span-2 sm:col-span-2 md:col-span-2'
+                      : 'hover:border-white/[0.18]'
+                  }`}
+                >
+                  <div className="relative aspect-[2/3] max-h-64 w-full bg-zinc-900">
+                    <Image
+                      src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
+                      alt={title ?? 'Movie Poster'}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 18vw"
+                      className="object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#12121a] via-transparent to-transparent" />
+                    {isSeasonEntry && (
+                      <div className="absolute top-2.5 left-2.5 bg-emerald-500/90 text-zinc-950 text-[11px] font-mono-num font-bold px-2 py-0.5 rounded-full">
+                        S{item.season_number}
+                      </div>
+                    )}
+                    <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                      <h3 className="font-bold text-sm text-zinc-50 line-clamp-2 leading-snug" title={title}>
+                        {title}
+                      </h3>
+                      <p className="text-xs text-zinc-400 font-mono-num mt-0.5">
+                        {year?.substring(0, 4) || '—'}
+                        {isSeasonEntry && item.episode_count && (
+                          <span className="ml-1.5">• {item.episode_count} eps</span>
+                        )}
+                      </p>
                     </div>
-                  )}
-                </div>
-                  <div className="p-4">
-                    <h3 className="font-bold text-lg truncate" title={title}>{title}</h3>
-                    <p className="text-gray-500">
-                      {year?.substring(0, 4)}
-                      {isSeasonEntry && item.episode_count && (
-                        <span className="ml-2">• {item.episode_count} episodes</span>
-                      )}
-                    </p>
                   </div>
 
-                <div className="p-4 border-t mt-auto">
-                  {itemToReview?.id === item.id ? (
-                    <div className="flex flex-col space-y-2 p-2">
-                       <textarea
-                        value={reviewText}
-                        onChange={(e) => setReviewText(e.target.value)}
-                        placeholder="Add a note (optional)..."
-                        maxLength={200}
-                        className="w-full p-2 border rounded-md text-sm"
-                      />
-                      <div className="text-right text-xs text-gray-400">{reviewText.length}/200</div>
-                      
-                      <div className="my-4">
-                        <p className="text-sm font-medium text-gray-700 mb-2 text-center">Rate it (optional):</p>
-                        <CustomRatingInput 
+                  <div className="p-3 mt-auto">
+                    {isReviewing ? (
+                      <div className="space-y-3">
+                        <div>
+                          <textarea
+                            value={reviewText}
+                            onChange={(e) => setReviewText(e.target.value)}
+                            placeholder="Add a note (optional)..."
+                            maxLength={200}
+                            rows={2}
+                            className="w-full p-2.5 rounded-xl bg-black/50 border border-white/[0.09] text-xs focus:outline-none focus:border-amber-400/50 resize-none"
+                          />
+                          <div className="text-right text-[10px] font-mono-num text-zinc-500">
+                            {reviewText.length}/200
+                          </div>
+                        </div>
+
+                        <CustomRatingInput
                           onRatingSubmit={(score) => {
                             const { grade, modifier } = getGradeFromScore(score);
                             setSelectedGrade(grade);
                             setSelectedModifier(modifier);
-                          }} 
+                          }}
                           disabled={false}
-                          initialScore={selectedGrade ? getScore(selectedGrade, selectedModifier) : 0}
+                          initialScore={
+                            selectedGrade ? getScore(selectedGrade, selectedModifier) : 0
+                          }
                         />
-                      </div>
 
-                      {/* Different buttons for season entries vs regular content */}
-                      {isSeasonEntry ? (
-                        <button onClick={() => handleSubmit('SERIES')} className="px-3 py-2 text-sm bg-purple-500 text-white rounded-md hover:bg-purple-700">
-                          Add Season {item.season_number}
-                        </button>
-                      ) : (
-                        <>
-                          <button onClick={() => handleSubmit('MOVIE')} className="px-3 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">Add as Movie</button>
-                          <button onClick={() => handleSubmit('SERIES')} className="px-3 py-2 text-sm bg-purple-500 text-white rounded-md hover:bg-purple-700">Add as Series</button>
-                          <button onClick={() => handleSubmit('DOCUMENTARY')} className="px-3 py-2 text-sm bg-gray-500 text-white rounded-md hover:bg-gray-700">Add as Documentary</button>
-                          {/* Add Season Rating button for TV shows */}
-                          {item.media_type === 'tv' && (
-                            <button 
-                              onClick={() => handleShowSeasons(item)}
-                              className="px-3 py-2 text-sm bg-green-600 text-white rounded-md hover:bg-green-700"
+                        <div className="grid grid-cols-1 gap-1.5 pt-1">
+                          {isSeasonEntry ? (
+                            <button
+                              onClick={() => handleSubmit('SERIES')}
+                              className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-colors cursor-pointer"
                             >
-                              📺 Show Individual Seasons
+                              Add Season {item.season_number}
                             </button>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => handleSubmit('MOVIE')}
+                                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 transition-colors cursor-pointer"
+                              >
+                                <Film size={13} /> Add as Movie
+                              </button>
+                              <button
+                                onClick={() => handleSubmit('SERIES')}
+                                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-400/30 transition-colors cursor-pointer"
+                              >
+                                <Tv size={13} /> Add as Series
+                              </button>
+                              <button
+                                onClick={() => handleSubmit('DOCUMENTARY')}
+                                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 border border-white/[0.08] transition-colors cursor-pointer"
+                              >
+                                <FileText size={13} /> Add as Documentary
+                              </button>
+                              {item.media_type === 'tv' && (
+                                <button
+                                  onClick={() => handleShowSeasons(item)}
+                                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 transition-colors cursor-pointer"
+                                >
+                                  <Layers size={13} /> Pick Individual Seasons
+                                </button>
+                              )}
+                            </>
                           )}
-                        </>
-                      )}
-                      <button onClick={() => { 
-                        setItemToReview(null); 
-                        setReviewText(''); 
-                        // Clear rating state when canceling
-                        setSelectedGrade(null);
-                        setSelectedModifier(null);
-                      }} className="px-3 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700">Cancel</button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        setItemToReview(item);
-                        // Clear rating state when selecting a new item
-                        setSelectedGrade(null);
-                        setSelectedModifier(null);
-                      }}
-                      className="w-full p-2 bg-green-500 text-white rounded hover:bg-green-600 transition-colors"
-                    >
-                      Add to List
-                    </button>
-                  )}
+                          <button
+                            onClick={() => {
+                              setItemToReview(null);
+                              setReviewText('');
+                              setSelectedGrade(null);
+                              setSelectedModifier(null);
+                            }}
+                            className="w-full py-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setItemToReview(item);
+                          setSelectedGrade(null);
+                          setSelectedModifier(null);
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-white/[0.07] hover:bg-amber-500 hover:text-zinc-950 text-zinc-100 border border-white/[0.08] hover:border-amber-400 transition-all cursor-pointer"
+                      >
+                        <Plus size={14} /> Add to Library
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-        })}
-      </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
-} 
+}

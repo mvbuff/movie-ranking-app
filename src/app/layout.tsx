@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Plus_Jakarta_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/context/user-context";
 import { ToastProvider } from "@/context/toast-context";
@@ -11,11 +11,28 @@ import Script from 'next/script';
 
 // Note: Prisma backup scheduler auto-initializes when first imported
 
-const inter = Inter({ subsets: ["latin"] });
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  variable: "--font-serif",
+  weight: ["400"],
+  style: ["normal", "italic"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
+  weight: ["400", "500", "600", "700"],
+});
 
 export const metadata: Metadata = {
-  title: "Movie & Restaurant Ranking App",
-  description: "Rank and review movies, TV shows, and restaurants with friends",
+  title: "PeerRank — Cinema & Dining Leaderboard",
+  description: "Your friends-weighted guide to movies, TV series, and restaurants.",
 };
 
 export default function RootLayout({
@@ -24,7 +41,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} dark`}
+    >
       <head>
         {/* Debug Console - Loads on any device with ?debug=1 */}
         <Script
@@ -57,23 +77,23 @@ export default function RootLayout({
                     console.error('❌ Failed to load debug console');
                   };
                   document.head.appendChild(script);
-                                 } else {
-                   console.log('💡 Add ?debug=1 to URL to enable debug console');
-                 }
-                 
-                 // Simple debug overlay as backup
-                 if (hasDebugParam) {
-                   const debugDiv = document.createElement('div');
-                   debugDiv.innerHTML = '🐛 DEBUG MODE ACTIVE';
-                   debugDiv.style.cssText = 'position:fixed;top:10px;right:10px;background:red;color:white;padding:5px;z-index:9999;font-size:12px;border-radius:4px;';
-                   document.body.appendChild(debugDiv);
-                 }
+                } else {
+                  console.log('💡 Add ?debug=1 to URL to enable debug console');
+                }
+                
+                // Simple debug overlay as backup
+                if (hasDebugParam) {
+                  const debugDiv = document.createElement('div');
+                  debugDiv.innerHTML = '🐛 DEBUG MODE ACTIVE';
+                  debugDiv.style.cssText = 'position:fixed;top:10px;right:10px;background:red;color:white;padding:5px;z-index:9999;font-size:12px;border-radius:4px;';
+                  document.body.appendChild(debugDiv);
+                }
               })();
             `
           }}
         />
       </head>
-      <body className={inter.className}>
+      <body className="font-sans antialiased bg-[#09090d] text-zinc-100 selection:bg-amber-500/30 selection:text-amber-100">
         <SessionProvider>
           <UserProvider>
             <ToastProvider>

@@ -2,17 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { 
+import {
   Activity,
-  Film, 
-  Star, 
-  MessageSquare, 
-  Heart, 
-  Plus, 
+  Film,
+  Star,
+  MessageSquare,
+  Heart,
+  Plus,
   Minus,
   Users,
   UserPlus,
-  Calendar
+  Clock,
 } from 'lucide-react';
 import TmdbLink from './tmdb-link';
 
@@ -84,50 +84,25 @@ export default function ActivityFeed({ limit }: ActivityFeedProps) {
   const getActivityIcon = (type: string) => {
     switch (type) {
       case 'MOVIE_ADDED':
-        return <Film className="text-blue-500" size={16} />;
+        return <Film className="text-sky-400" size={15} />;
       case 'MOVIE_RATED':
-        return <Star className="text-yellow-500" size={16} />;
+        return <Star className="text-amber-400" size={15} />;
       case 'REVIEW_ADDED':
-        return <MessageSquare className="text-green-500" size={16} />;
+        return <MessageSquare className="text-emerald-400" size={15} />;
       case 'REVIEW_LIKED':
-        return <Heart className="text-red-500" size={16} />;
+        return <Heart className="text-rose-400" size={15} />;
       case 'WATCHLIST_ADDED':
-        return <Plus className="text-indigo-500" size={16} />;
+        return <Plus className="text-amber-400" size={15} />;
       case 'WATCHLIST_REMOVED':
-        return <Minus className="text-gray-500" size={16} />;
+        return <Minus className="text-zinc-400" size={15} />;
       case 'FORUM_THREAD_CREATED':
-        return <Users className="text-purple-500" size={16} />;
+        return <Users className="text-purple-400" size={15} />;
       case 'FORUM_POST_ADDED':
-        return <MessageSquare className="text-purple-400" size={16} />;
+        return <MessageSquare className="text-purple-300" size={15} />;
       case 'USER_REGISTERED':
-        return <UserPlus className="text-emerald-500" size={16} />;
+        return <UserPlus className="text-emerald-400" size={15} />;
       default:
-        return <Activity className="text-gray-400" size={16} />;
-    }
-  };
-
-  const getActivityColor = (type: string) => {
-    switch (type) {
-      case 'MOVIE_ADDED':
-        return 'border-l-blue-500 bg-blue-50';
-      case 'MOVIE_RATED':
-        return 'border-l-yellow-500 bg-yellow-50';
-      case 'REVIEW_ADDED':
-        return 'border-l-green-500 bg-green-50';
-      case 'REVIEW_LIKED':
-        return 'border-l-red-500 bg-red-50';
-      case 'WATCHLIST_ADDED':
-        return 'border-l-indigo-500 bg-indigo-50';
-      case 'WATCHLIST_REMOVED':
-        return 'border-l-gray-500 bg-gray-50';
-      case 'FORUM_THREAD_CREATED':
-        return 'border-l-purple-500 bg-purple-50';
-      case 'FORUM_POST_ADDED':
-        return 'border-l-purple-400 bg-purple-50';
-      case 'USER_REGISTERED':
-        return 'border-l-emerald-500 bg-emerald-50';
-      default:
-        return 'border-l-gray-400 bg-gray-50';
+        return <Activity className="text-zinc-400" size={15} />;
     }
   };
 
@@ -140,26 +115,24 @@ export default function ActivityFeed({ limit }: ActivityFeedProps) {
     if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
     if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
     if (diffInSeconds < 2592000) return `${Math.floor(diffInSeconds / 86400)}d ago`;
-    
+
     return date.toLocaleDateString();
   };
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border p-6">
+      <div className="glass-panel rounded-2xl p-6">
         <div className="flex items-center gap-2 mb-4">
-          <Activity className="text-gray-600" size={20} />
-          <h2 className="text-lg font-semibold text-gray-800">Recent Updates</h2>
+          <Activity className="text-amber-400" size={18} />
+          <h2 className="text-base font-semibold text-zinc-100">Recent Updates</h2>
         </div>
         <div className="space-y-3">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="animate-pulse">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 bg-gray-200 rounded-full"></div>
-                <div className="flex-1">
-                  <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-                  <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-                </div>
+            <div key={i} className="animate-pulse flex items-start gap-3">
+              <div className="w-8 h-8 bg-white/[0.06] rounded-full" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 bg-white/[0.06] rounded w-3/4" />
+                <div className="h-2.5 bg-white/[0.04] rounded w-1/2" />
               </div>
             </div>
           ))}
@@ -170,53 +143,39 @@ export default function ActivityFeed({ limit }: ActivityFeedProps) {
 
   if (error) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Activity className="text-gray-600" size={20} />
-          <h2 className="text-lg font-semibold text-gray-800">Recent Updates</h2>
-        </div>
-        <div className="text-center py-8">
-          <p className="text-red-600">Error loading activities: {error}</p>
-        </div>
+      <div className="glass-panel rounded-2xl p-6">
+        <p className="text-rose-400 text-sm">Error loading activities: {error}</p>
       </div>
     );
   }
 
   if (activities.length === 0) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Activity className="text-gray-600" size={20} />
-          <h2 className="text-lg font-semibold text-gray-800">Recent Updates</h2>
-        </div>
-        <div className="text-center py-8">
-          <Activity className="mx-auto mb-4 text-gray-400" size={48} />
-          <p className="text-gray-500">No recent activities</p>
-          <p className="text-sm text-gray-400 mt-2">Activities will appear here as users interact with the app</p>
-        </div>
+      <div className="glass-panel rounded-2xl p-8 text-center">
+        <Activity className="mx-auto mb-3 text-zinc-600" size={32} />
+        <p className="text-zinc-400 text-sm">No recent activities yet</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border p-6">
+    <div className="glass-panel rounded-2xl p-5">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <Activity className="text-gray-600" size={20} />
-          <h2 className="text-lg font-semibold text-gray-800">Recent Updates</h2>
+          <Activity className="text-amber-400" size={18} />
+          <h2 className="text-base font-semibold text-zinc-100">Recent Updates</h2>
         </div>
-        <span className="text-sm text-gray-500">{activities.length} activities</span>
+        <span className="text-xs font-mono-num text-zinc-500">{activities.length} items</span>
       </div>
-      
-      <div className="space-y-3">
+
+      <div className="space-y-2.5">
         {activities.map((activity) => (
-          <div 
-            key={activity.id} 
-            className={`border-l-4 pl-4 py-3 rounded-r-lg transition-all duration-200 hover:shadow-sm ${getActivityColor(activity.type)}`}
+          <div
+            key={activity.id}
+            className="p-3 rounded-xl bg-white/[0.025] border border-white/[0.06] hover:bg-white/[0.05] transition-colors"
           >
             <div className="flex items-start gap-3">
-              {/* User Avatar */}
-              <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0 overflow-hidden">
+              <div className="w-8 h-8 rounded-full bg-white/[0.07] flex items-center justify-center shrink-0 overflow-hidden">
                 {activity.user.image ? (
                   <Image
                     src={activity.user.image}
@@ -226,66 +185,61 @@ export default function ActivityFeed({ limit }: ActivityFeedProps) {
                     className="rounded-full"
                   />
                 ) : (
-                  <span className="text-sm font-medium text-gray-600">
+                  <span className="text-xs font-bold text-amber-300">
                     {(activity.user.name || 'U').charAt(0).toUpperCase()}
                   </span>
                 )}
               </div>
 
-              {/* Activity Content */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-start gap-2">
-                  <div className="mt-1">{getActivityIcon(activity.type)}</div>
+                  <div className="mt-0.5">{getActivityIcon(activity.type)}</div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm text-gray-800">
-                      <span className="font-medium">{activity.user.name || 'Someone'}</span>{' '}
+                    <p className="text-sm text-zinc-300">
+                      <span className="font-semibold text-zinc-100">
+                        {activity.user.name || 'Someone'}
+                      </span>{' '}
                       {activity.description}
                     </p>
-                    
-                    {/* Movie Info */}
+
                     {activity.movie && (
                       <div className="mt-2 flex items-center gap-2">
                         {activity.movie.posterUrl && (
-                          <div className="w-8 h-10 relative flex-shrink-0">
+                          <div className="w-7 h-10 relative shrink-0 rounded overflow-hidden">
                             <Image
                               src={activity.movie.posterUrl}
                               alt={activity.movie.title}
                               fill
-                              className="object-cover rounded"
+                              className="object-cover"
                             />
                           </div>
                         )}
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-gray-700 truncate">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-zinc-200 truncate">
                             {activity.movie.title} ({activity.movie.year})
                           </p>
-                          <span className="text-xs text-gray-500 capitalize">
+                          <span className="text-[11px] text-zinc-500 capitalize">
                             {activity.movie.category.toLowerCase()}
                           </span>
                         </div>
-                        {activity.movie.tmdbId && (
-                          <TmdbLink tmdbId={activity.movie.tmdbId} />
-                        )}
+                        {activity.movie.tmdbId && <TmdbLink tmdbId={activity.movie.tmdbId} />}
                       </div>
                     )}
-                    
-                    {/* Forum Thread Info */}
+
                     {activity.thread && (
-                      <div className="mt-2">
-                        <p className="text-xs font-medium text-gray-700 truncate">
+                      <div className="mt-1.5">
+                        <p className="text-xs font-medium text-zinc-200 truncate">
                           {activity.thread.title}
                         </p>
-                        <span className="text-xs text-gray-500">
+                        <span className="text-[11px] text-zinc-500">
                           in {activity.thread.category.name}
                         </span>
                       </div>
                     )}
-                    
-                    <div className="flex items-center gap-1 mt-1">
-                      <Calendar size={12} className="text-gray-400" />
-                      <span className="text-xs text-gray-500">
-                        {formatTimeAgo(activity.createdAt)}
-                      </span>
+
+                    <div className="flex items-center gap-1 mt-1.5 text-[11px] text-zinc-500 font-mono-num">
+                      <Clock size={10} />
+                      <span>{formatTimeAgo(activity.createdAt)}</span>
                     </div>
                   </div>
                 </div>
@@ -296,4 +250,4 @@ export default function ActivityFeed({ limit }: ActivityFeedProps) {
       </div>
     </div>
   );
-} 
+}

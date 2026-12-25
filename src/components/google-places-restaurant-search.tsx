@@ -3,7 +3,18 @@
 import { useState } from 'react';
 import { useUser } from '@/context/user-context';
 import { useToast } from '@/context/toast-context';
-import { Search, MapPin, Star, DollarSign, Clock, Plus, ExternalLink, Utensils, X } from 'lucide-react';
+import {
+  Search,
+  MapPin,
+  Star,
+  DollarSign,
+  Clock,
+  Plus,
+  ExternalLink,
+  Utensils,
+  X,
+  Crosshair,
+} from 'lucide-react';
 import { trimCountryFromAddress } from '@/lib/address-utils';
 import Image from 'next/image';
 
@@ -32,13 +43,14 @@ interface GooglePlacesSearchProps {
   onRestaurantAdded: () => void;
 }
 
-export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: GooglePlacesSearchProps) {
+export default function GooglePlacesRestaurantSearch({
+  onRestaurantAdded,
+}: GooglePlacesSearchProps) {
   const { currentUser } = useUser();
   const { showToast } = useToast();
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<GooglePlacesRestaurant[]>([]);
   const [addingRestaurant, setAddingRestaurant] = useState<string | null>(null);
-  // Per-result veg-only selections
   const [vegOnlySelection, setVegOnlySelection] = useState<Record<string, boolean>>({});
   const [searchParams, setSearchParams] = useState({
     query: '',
@@ -47,48 +59,37 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
     minPrice: '',
     maxPrice: '',
     openNow: false,
-    vegOnly: false
+    vegOnly: false,
   });
 
-  // Extract location (city/area) from full address
   const extractLocationFromAddress = (address: string): string => {
     if (!address) return '';
-    
-    // Split address by commas and get relevant parts
-    const parts = address.split(',').map(part => part.trim());
-    
-    // For US addresses: "Street, City, State ZIP" -> return "City, State"
-    // For other formats: try to get the second-to-last and last meaningful parts
+    const parts = address.split(',').map((part) => part.trim());
     if (parts.length >= 3) {
-      // Remove ZIP codes and country names from the end
-      const filteredParts = parts.filter(part => 
-        !part.match(/^\d{5}(-\d{4})?$/) && // US ZIP codes
-        !part.match(/^[A-Z]{2}$/) && // US state codes
-        part.toLowerCase() !== 'usa' &&
-        part.toLowerCase() !== 'united states'
+      const filteredParts = parts.filter(
+        (part) =>
+          !part.match(/^\d{5}(-\d{4})?$/) &&
+          !part.match(/^[A-Z]{2}$/) &&
+          part.toLowerCase() !== 'usa' &&
+          part.toLowerCase() !== 'united states'
       );
-      
       if (filteredParts.length >= 2) {
-        // Take the last two meaningful parts (usually City, State/Province)
         return filteredParts.slice(-2).join(', ');
       } else if (filteredParts.length === 1) {
         return filteredParts[0];
       }
     }
-    
-    // Fallback: return the first part if we can't extract properly
     return parts[0] || '';
   };
 
-  // Get user's location
   const getCurrentLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-          setSearchParams(prev => ({
+          setSearchParams((prev) => ({
             ...prev,
-            location: `${latitude},${longitude}`
+            location: `${latitude},${longitude}`,
           }));
           showToast('Location updated!', 'success');
         },
@@ -102,7 +103,6 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
     }
   };
 
-  // Search restaurants using Google Places API
   const searchRestaurants = async () => {
     if (!searchParams.query && !searchParams.location) {
       showToast('Please enter a search query or location', 'error');
@@ -112,7 +112,6 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
     setIsSearching(true);
     try {
       const urlParams = new URLSearchParams();
-      
       if (searchParams.query) urlParams.append('query', searchParams.query);
       if (searchParams.location) urlParams.append('location', searchParams.location);
       if (searchParams.radius) urlParams.append('radius', searchParams.radius);
@@ -121,14 +120,13 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
       if (searchParams.openNow) urlParams.append('open_now', 'true');
 
       const response = await fetch(`/api/restaurants/search-google-places?${urlParams.toString()}`);
-      
       if (!response.ok) {
         throw new Error('Failed to search restaurants');
       }
 
       const data = await response.json();
       setSearchResults(data.results || []);
-      
+
       if (data.results.length === 0) {
         showToast('No restaurants found. Try a different search.', 'info');
       } else {
@@ -142,7 +140,6 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
     }
   };
 
-  // Add restaurant to database
   const addRestaurant = async (restaurant: GooglePlacesRestaurant) => {
     if (!currentUser) {
       showToast('You must be logged in to add restaurants', 'error');
@@ -153,9 +150,7 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
     try {
       const response = await fetch('/api/restaurants', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: restaurant.name,
           address: restaurant.address,
@@ -164,22 +159,20 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
           description: restaurant.description,
           googleMapsUrl: restaurant.googleMapsUrl,
           googlePlaceId: restaurant.googlePlaceId,
-          userId: currentUser.id, // Add user ID for proper attribution
-          // Store additional Google Places data in metadata
+          userId: currentUser.id,
           metadata: {
             rating: restaurant.rating,
             priceLevel: restaurant.priceLevel,
             coordinates: restaurant.coordinates,
             website: restaurant.website,
             phone: restaurant.phone,
-            photos: restaurant.photos.slice(0, 3), // Limit to 3 photos
+            photos: restaurant.photos.slice(0, 3),
             businessStatus: restaurant.businessStatus,
             userRatingsTotal: restaurant.userRatingsTotal,
-            vicinity: restaurant.address, // Store vicinity for location fallback
+            vicinity: restaurant.address,
             formatted_address: restaurant.address,
-            // Prefer per-card selection; fallback to the global checkbox in filters
-            vegOnly: vegOnlySelection[restaurant.googlePlaceId] ?? searchParams.vegOnly
-          }
+            vegOnly: vegOnlySelection[restaurant.googlePlaceId] ?? searchParams.vegOnly,
+          },
         }),
       });
 
@@ -190,16 +183,14 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
 
       showToast('Restaurant added successfully!', 'success');
       onRestaurantAdded();
-      
-      // Remove from search results
-      setSearchResults(prev => prev.filter(r => r.googlePlaceId !== restaurant.googlePlaceId));
-      // Clean up any tracked selection
-      setVegOnlySelection(prev => {
+      setSearchResults((prev) =>
+        prev.filter((r) => r.googlePlaceId !== restaurant.googlePlaceId)
+      );
+      setVegOnlySelection((prev) => {
         const clone = { ...prev };
         delete clone[restaurant.googlePlaceId];
         return clone;
       });
-      
     } catch (error) {
       console.error('Add restaurant error:', error);
       showToast(error instanceof Error ? error.message : 'Failed to add restaurant', 'error');
@@ -208,215 +199,193 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
     }
   };
 
-  // Get price level display
   const getPriceLevelDisplay = (level?: number) => {
     if (level === undefined || level === null) return 'N/A';
     return '$'.repeat(Math.max(1, level));
   };
 
-  // Get rating stars
-  const getRatingStars = (rating?: number) => {
-    if (!rating) return 'No rating';
-    const stars = '★'.repeat(Math.floor(rating)) + '☆'.repeat(5 - Math.floor(rating));
-    return `${stars} (${rating.toFixed(1)})`;
-  };
-
   return (
-    <div className="space-y-6">
-      {/* Search Form */}
-      <div className="bg-white rounded-lg shadow-md p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Search className="w-5 h-5 text-blue-600" />
-          <h2 className="text-xl font-semibold text-gray-900">Search Restaurants</h2>
-          <span className="text-sm text-gray-500">(Google Places)</span>
+    <div className="space-y-5">
+      {/* Main Search Inputs */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+            Restaurant or Cuisine
+          </label>
+          <div className="relative">
+            <Search
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+            />
+            <input
+              type="text"
+              placeholder="e.g., Biryani, Pizza, Sushi, Thai..."
+              value={searchParams.query}
+              onChange={(e) => setSearchParams((prev) => ({ ...prev, query: e.target.value }))}
+              onKeyDown={(e) => e.key === 'Enter' && searchRestaurants()}
+              className="w-full pl-10 pr-8 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400/60"
+            />
+            {searchParams.query && (
+              <button
+                type="button"
+                onClick={() => setSearchParams((prev) => ({ ...prev, query: '' }))}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
         </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          {/* Search Query */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Restaurant or Food Type
-            </label>
-            <div className="relative">
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-400 mb-1.5">Location</label>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <MapPin
+                size={15}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+              />
               <input
                 type="text"
-                placeholder="e.g., Pizza, Sushi, Italian restaurant"
-                value={searchParams.query}
-                onChange={(e) => setSearchParams(prev => ({ ...prev, query: e.target.value }))}
-                className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="City, neighborhood, or address"
+                value={searchParams.location}
+                onChange={(e) =>
+                  setSearchParams((prev) => ({ ...prev, location: e.target.value }))
+                }
+                onKeyDown={(e) => e.key === 'Enter' && searchRestaurants()}
+                className="w-full pl-10 pr-8 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400/60"
               />
-              {searchParams.query && (
+              {searchParams.location && (
                 <button
                   type="button"
-                  onClick={() => setSearchParams(prev => ({ ...prev, query: '' }))}
-                  className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  onClick={() => setSearchParams((prev) => ({ ...prev, location: '' }))}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               )}
             </div>
-          </div>
-
-          {/* Location */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Location
-            </label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  placeholder="City, State or Address"
-                  value={searchParams.location}
-                  onChange={(e) => setSearchParams(prev => ({ ...prev, location: e.target.value }))}
-                  className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                {searchParams.location && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchParams(prev => ({ ...prev, location: '' }))}
-                    className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={getCurrentLocation}
-                className="px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center gap-1"
-                title="Use current location"
-              >
-                <MapPin className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={getCurrentLocation}
+              className="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-emerald-500/20 text-zinc-300 hover:text-emerald-300 border border-white/[0.1] transition-colors cursor-pointer"
+              title="Use current location"
+            >
+              <Crosshair className="w-4 h-4" />
+            </button>
           </div>
         </div>
-
-        {/* Advanced Filters */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
-          {/* Radius */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Radius
-            </label>
-            <select
-              value={searchParams.radius}
-              onChange={(e) => setSearchParams(prev => ({ ...prev, radius: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="1000">1 km</option>
-              <option value="5000">5 km</option>
-              <option value="10000">10 km</option>
-              <option value="25000">25 km</option>
-              <option value="50000">50 km</option>
-            </select>
-          </div>
-
-          {/* Min Price */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Min Price
-            </label>
-            <select
-              value={searchParams.minPrice}
-              onChange={(e) => setSearchParams(prev => ({ ...prev, minPrice: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Any</option>
-              <option value="0">Free</option>
-              <option value="1">$ (Inexpensive)</option>
-              <option value="2">$$ (Moderate)</option>
-              <option value="3">$$$ (Expensive)</option>
-              <option value="4">$$$$ (Very Expensive)</option>
-            </select>
-          </div>
-
-          {/* Max Price */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Max Price
-            </label>
-            <select
-              value={searchParams.maxPrice}
-              onChange={(e) => setSearchParams(prev => ({ ...prev, maxPrice: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Any</option>
-              <option value="0">Free</option>
-              <option value="1">$ (Inexpensive)</option>
-              <option value="2">$$ (Moderate)</option>
-              <option value="3">$$$ (Expensive)</option>
-              <option value="4">$$$$ (Very Expensive)</option>
-            </select>
-          </div>
-
-          {/* Open Now */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Open Now
-            </label>
-            <div className="flex items-center h-10">
-              <input
-                type="checkbox"
-                checked={searchParams.openNow}
-                onChange={(e) => setSearchParams(prev => ({ ...prev, openNow: e.target.checked }))}
-                className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
-              />
-              <label className="ml-2 text-sm text-gray-600">Only open restaurants</label>
-            </div>
-          </div>
-
-          {/* Veg only flag (applies when adding) */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Dietary Preference
-            </label>
-            <div className="flex items-center h-10">
-              <input
-                type="checkbox"
-                checked={searchParams.vegOnly}
-                onChange={(e) => setSearchParams(prev => ({ ...prev, vegOnly: e.target.checked }))}
-                className="w-4 h-4 text-green-600 bg-gray-100 border-gray-300 rounded focus:ring-green-500"
-              />
-              <label className="ml-2 text-sm text-gray-600">Veg only (hide non-veg ratings)</label>
-            </div>
-          </div>
-        </div>
-
-        {/* Search Button */}
-        <button
-          onClick={searchRestaurants}
-          disabled={isSearching}
-          className="w-full bg-blue-600 text-white px-4 py-3 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-        >
-          {isSearching ? (
-            <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-              Searching...
-            </>
-          ) : (
-            <>
-              <Search className="w-4 h-4" />
-              Search Restaurants
-            </>
-          )}
-        </button>
       </div>
 
-      {/* Search Results */}
+      {/* Filters Row */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
+        <div>
+          <label className="block text-xs text-zinc-500 mb-1">Radius</label>
+          <select
+            value={searchParams.radius}
+            onChange={(e) => setSearchParams((prev) => ({ ...prev, radius: e.target.value }))}
+            className="w-full px-3 py-2 text-xs rounded-xl bg-black/45 border border-white/[0.09] text-zinc-200 cursor-pointer"
+          >
+            <option value="1000">1 km</option>
+            <option value="5000">5 km</option>
+            <option value="10000">10 km</option>
+            <option value="25000">25 km</option>
+            <option value="50000">50 km</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-zinc-500 mb-1">Min Price</label>
+          <select
+            value={searchParams.minPrice}
+            onChange={(e) => setSearchParams((prev) => ({ ...prev, minPrice: e.target.value }))}
+            className="w-full px-3 py-2 text-xs rounded-xl bg-black/45 border border-white/[0.09] text-zinc-200 cursor-pointer"
+          >
+            <option value="">Any</option>
+            <option value="1">$ Budget</option>
+            <option value="2">$$ Moderate</option>
+            <option value="3">$$$ Upscale</option>
+            <option value="4">$$$$ Fine Dining</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-zinc-500 mb-1">Max Price</label>
+          <select
+            value={searchParams.maxPrice}
+            onChange={(e) => setSearchParams((prev) => ({ ...prev, maxPrice: e.target.value }))}
+            className="w-full px-3 py-2 text-xs rounded-xl bg-black/45 border border-white/[0.09] text-zinc-200 cursor-pointer"
+          >
+            <option value="">Any</option>
+            <option value="1">$ Budget</option>
+            <option value="2">$$ Moderate</option>
+            <option value="3">$$$ Upscale</option>
+            <option value="4">$$$$ Fine Dining</option>
+          </select>
+        </div>
+
+        <label className="flex items-center gap-2 h-9 px-3 rounded-xl bg-black/30 border border-white/[0.07] text-xs text-zinc-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={searchParams.openNow}
+            onChange={(e) => setSearchParams((prev) => ({ ...prev, openNow: e.target.checked }))}
+            className="accent-emerald-500"
+          />
+          <span>Open now</span>
+        </label>
+
+        <label className="flex items-center gap-2 h-9 px-3 rounded-xl bg-black/30 border border-white/[0.07] text-xs text-zinc-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={searchParams.vegOnly}
+            onChange={(e) => setSearchParams((prev) => ({ ...prev, vegOnly: e.target.checked }))}
+            className="accent-emerald-500"
+          />
+          <span>Pure veg</span>
+        </label>
+      </div>
+
+      <button
+        onClick={searchRestaurants}
+        disabled={isSearching}
+        className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 disabled:opacity-50 flex items-center justify-center gap-2 transition-colors shadow-lg shadow-emerald-500/20 cursor-pointer"
+      >
+        {isSearching ? (
+          <>
+            <div className="animate-spin rounded-full h-4 w-4 border-2 border-zinc-950/30 border-t-zinc-950" />
+            Searching Google Places...
+          </>
+        ) : (
+          <>
+            <Search className="w-4 h-4" />
+            Search Restaurants
+          </>
+        )}
+      </button>
+
+      {/* Results */}
       {searchResults.length > 0 && (
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">
-            Search Results ({searchResults.length})
-          </h3>
-          
+        <div className="pt-3 border-t border-white/[0.07] space-y-3 animate-fade-in-down">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs uppercase tracking-[0.15em] font-semibold text-zinc-400">
+              Google Places Results ({searchResults.length})
+            </h3>
+            <button
+              onClick={() => setSearchResults([])}
+              className="text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {searchResults.map((restaurant) => (
-              <div key={restaurant.googlePlaceId} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
-                {/* Restaurant Photo */}
+              <div
+                key={restaurant.googlePlaceId}
+                className="glass-card rounded-2xl overflow-hidden flex flex-col"
+              >
                 {restaurant.photos.length > 0 && (
-                  <div className="relative w-full h-32 mb-3 bg-gray-100 rounded-md overflow-hidden">
+                  <div className="relative w-full aspect-[16/9] bg-zinc-900">
                     <Image
                       src={restaurant.photos[0]}
                       alt={restaurant.name}
@@ -424,89 +393,94 @@ export default function GooglePlacesRestaurantSearch({ onRestaurantAdded }: Goog
                       className="object-cover"
                       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#12121a] via-transparent to-transparent" />
                   </div>
                 )}
 
-                {/* Restaurant Info */}
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-gray-900 text-sm">{restaurant.name}</h4>
-                  
-                  <div className="flex items-center gap-2 text-xs text-gray-600">
-                    <Utensils className="w-3 h-3" />
-                    <span>{restaurant.cuisine}</span>
-                  </div>
+                <div className="p-4 flex flex-col flex-1 gap-2">
+                  <h4 className="font-semibold text-zinc-100 text-sm">{restaurant.name}</h4>
 
-                  <div className="flex items-center gap-2 text-xs text-gray-600">
-                    <MapPin className="w-3 h-3" />
-                    <span className="line-clamp-1">{trimCountryFromAddress(restaurant.address)}</span>
-                  </div>
-
-                  {restaurant.rating && (
-                    <div className="flex items-center gap-2 text-xs text-gray-600">
-                      <Star className="w-3 h-3 text-yellow-500" />
-                      <span>{getRatingStars(restaurant.rating)}</span>
-                      {restaurant.userRatingsTotal && (
-                        <span>({restaurant.userRatingsTotal} reviews)</span>
-                      )}
+                  <div className="space-y-1 text-xs text-zinc-400">
+                    <div className="flex items-center gap-1.5">
+                      <Utensils className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>{restaurant.cuisine}</span>
                     </div>
-                  )}
-
-                  {restaurant.priceLevel !== undefined && (
-                    <div className="flex items-center gap-2 text-xs text-gray-600">
-                      <DollarSign className="w-3 h-3" />
-                      <span>{getPriceLevelDisplay(restaurant.priceLevel)}</span>
-                    </div>
-                  )}
-
-                  {restaurant.isOpen !== undefined && (
-                    <div className="flex items-center gap-2 text-xs">
-                      <Clock className="w-3 h-3" />
-                      <span className={restaurant.isOpen ? 'text-green-600' : 'text-red-600'}>
-                        {restaurant.isOpen ? 'Open Now' : 'Closed'}
+                    <div className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                      <span className="line-clamp-1">
+                        {trimCountryFromAddress(restaurant.address)}
                       </span>
                     </div>
-                  )}
-
-                  {/* Veg-only per result */}
-                  <div className="flex items-center gap-2 pt-2">
-                    <label className="flex items-center gap-2 text-xs text-gray-700">
-                      <input
-                        type="checkbox"
-                        checked={!!vegOnlySelection[restaurant.googlePlaceId]}
-                        onChange={(e) => setVegOnlySelection(prev => ({ ...prev, [restaurant.googlePlaceId]: e.target.checked }))}
-                        className="w-4 h-4 text-green-600 bg-gray-100 border-gray-300 rounded focus:ring-green-500"
-                      />
-                      Veg only
-                    </label>
+                    <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                      {restaurant.rating && (
+                        <span className="inline-flex items-center gap-1 font-mono-num text-amber-300">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          {restaurant.rating.toFixed(1)}
+                          {restaurant.userRatingsTotal && (
+                            <span className="text-zinc-500">({restaurant.userRatingsTotal})</span>
+                          )}
+                        </span>
+                      )}
+                      {restaurant.priceLevel !== undefined && (
+                        <span className="inline-flex items-center gap-0.5 font-mono-num text-zinc-300">
+                          <DollarSign className="w-3 h-3" />
+                          {getPriceLevelDisplay(restaurant.priceLevel)}
+                        </span>
+                      )}
+                      {restaurant.isOpen !== undefined && (
+                        <span
+                          className={`inline-flex items-center gap-1 ${
+                            restaurant.isOpen ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          <Clock className="w-3 h-3" />
+                          {restaurant.isOpen ? 'Open' : 'Closed'}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex gap-2 pt-2">
+                  <label className="flex items-center gap-2 text-xs text-zinc-300 pt-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!vegOnlySelection[restaurant.googlePlaceId]}
+                      onChange={(e) =>
+                        setVegOnlySelection((prev) => ({
+                          ...prev,
+                          [restaurant.googlePlaceId]: e.target.checked,
+                        }))
+                      }
+                      className="accent-emerald-500"
+                    />
+                    <span>Pure veg spot</span>
+                  </label>
+
+                  <div className="flex gap-2 pt-2 mt-auto">
                     <button
                       onClick={() => addRestaurant(restaurant)}
                       disabled={addingRestaurant === restaurant.googlePlaceId}
-                      className="flex-1 bg-blue-600 text-white px-3 py-1.5 rounded text-xs hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
+                      className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-3 py-2 rounded-xl text-xs disabled:opacity-50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       {addingRestaurant === restaurant.googlePlaceId ? (
                         <>
-                          <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>
+                          <div className="animate-spin rounded-full h-3 w-3 border-2 border-zinc-950/30 border-t-zinc-950" />
                           Adding...
                         </>
                       ) : (
                         <>
-                          <Plus className="w-3 h-3" />
-                          Add
+                          <Plus className="w-3.5 h-3.5" />
+                          Add Spot
                         </>
                       )}
                     </button>
-                    
+
                     <a
                       href={restaurant.googleMapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 border border-gray-300 rounded text-xs hover:bg-gray-50 flex items-center justify-center gap-1"
+                      className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 border border-white/[0.09] text-xs flex items-center justify-center gap-1 transition-colors"
                     >
-                      <ExternalLink className="w-3 h-3" />
+                      <ExternalLink className="w-3.5 h-3.5" />
                       Maps
                     </a>
                   </div>

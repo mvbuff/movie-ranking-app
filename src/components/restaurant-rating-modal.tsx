@@ -24,8 +24,8 @@ interface RestaurantRatingModalProps {
   restaurantName: string;
   onClose: () => void;
   onRatingUpdate?: (
-    restaurantId: string, 
-    vegScore: number | null, 
+    restaurantId: string,
+    vegScore: number | null,
     nonVegScore: number | null,
     vegAvailability?: 'AVAILABLE' | 'NOT_AVAILABLE' | null,
     nonVegAvailability?: 'AVAILABLE' | 'NOT_AVAILABLE' | null
@@ -37,8 +37,8 @@ interface RestaurantRatingModalProps {
   hideNonVeg?: boolean;
 }
 
-export default function RestaurantRatingModal({ 
-  restaurantId, 
+export default function RestaurantRatingModal({
+  restaurantId,
   restaurantName,
   onClose,
   onRatingUpdate,
@@ -46,7 +46,7 @@ export default function RestaurantRatingModal({
   initialNonVegRating,
   initialVegAvailability,
   initialNonVegAvailability,
-  hideNonVeg = false
+  hideNonVeg = false,
 }: RestaurantRatingModalProps) {
   const { currentUser } = useUser();
   const { showToast } = useToast();
@@ -55,60 +55,69 @@ export default function RestaurantRatingModal({
     NON_VEG: RestaurantRating | null;
   }>({
     VEG: null,
-    NON_VEG: null
+    NON_VEG: null,
   });
   const [availability, setAvailability] = useState<{
     VEG: 'AVAILABLE' | 'NOT_AVAILABLE';
     NON_VEG: 'AVAILABLE' | 'NOT_AVAILABLE';
   }>({
     VEG: 'AVAILABLE',
-    NON_VEG: 'AVAILABLE'
+    NON_VEG: 'AVAILABLE',
   });
 
-  // Click outside to close functionality
   const modalContentRef = useClickOutside<HTMLDivElement>({
     onClickOutside: onClose,
-    enabled: true
+    enabled: true,
   });
 
   useEffect(() => {
-    // Initialize with existing data
     if (initialVegRating !== undefined && initialVegAvailability) {
-      setRatings(prev => ({
+      setRatings((prev) => ({
         ...prev,
-        VEG: initialVegRating ? {
-          id: 'temp-veg',
-          score: initialVegRating,
-          ratingType: 'VEG',
-          availability: initialVegAvailability,
-          userId: currentUser?.id || '',
-          restaurantId
-        } : null
+        VEG: initialVegRating
+          ? {
+              id: 'temp-veg',
+              score: initialVegRating,
+              ratingType: 'VEG',
+              availability: initialVegAvailability,
+              userId: currentUser?.id || '',
+              restaurantId,
+            }
+          : null,
       }));
-      setAvailability(prev => ({
+      setAvailability((prev) => ({
         ...prev,
-        VEG: initialVegAvailability
+        VEG: initialVegAvailability,
       }));
     }
 
     if (initialNonVegRating !== undefined && initialNonVegAvailability) {
-      setRatings(prev => ({
+      setRatings((prev) => ({
         ...prev,
-        NON_VEG: initialNonVegRating ? {
-          id: 'temp-nonveg',
-          score: initialNonVegRating,
-          ratingType: 'NON_VEG',
-          availability: initialNonVegAvailability,
-          userId: currentUser?.id || '',
-          restaurantId
-        } : null
+        NON_VEG: initialNonVegRating
+          ? {
+              id: 'temp-nonveg',
+              score: initialNonVegRating,
+              ratingType: 'NON_VEG',
+              availability: initialNonVegAvailability,
+              userId: currentUser?.id || '',
+              restaurantId,
+            }
+          : null,
       }));
-      setAvailability(prev => ({
+      setAvailability((prev) => ({
         ...prev,
-        NON_VEG: initialNonVegAvailability
+        NON_VEG: initialNonVegAvailability,
       }));
     }
-  }, [initialVegRating, initialNonVegRating, initialVegAvailability, initialNonVegAvailability, currentUser?.id, restaurantId]);
+  }, [
+    initialVegRating,
+    initialNonVegRating,
+    initialVegAvailability,
+    initialNonVegAvailability,
+    currentUser?.id,
+    restaurantId,
+  ]);
 
   const handleRatingSubmit = async (ratingType: RatingType, score: number) => {
     if (!currentUser) {
@@ -118,26 +127,25 @@ export default function RestaurantRatingModal({
 
     try {
       const method = score === 0 ? 'DELETE' : 'POST';
-      const body = score === 0 
-        ? JSON.stringify({
-            userId: currentUser.id,
-            restaurantId,
-            ratingType
-          })
-        : JSON.stringify({
-            userId: currentUser.id,
-            restaurantId,
-            score,
-            ratingType,
-            availability: availability[ratingType]
-          });
+      const body =
+        score === 0
+          ? JSON.stringify({
+              userId: currentUser.id,
+              restaurantId,
+              ratingType,
+            })
+          : JSON.stringify({
+              userId: currentUser.id,
+              restaurantId,
+              score,
+              ratingType,
+              availability: availability[ratingType],
+            });
 
       const response = await fetch('/api/restaurant-ratings', {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body
+        headers: { 'Content-Type': 'application/json' },
+        body,
       });
 
       if (!response.ok) {
@@ -145,27 +153,30 @@ export default function RestaurantRatingModal({
         throw new Error(error.error || 'Failed to submit rating');
       }
 
-      // Update local state
-      const newRating = score === 0 ? null : {
-        id: `temp-${ratingType.toLowerCase()}`,
-        score,
-        ratingType,
-        availability: availability[ratingType],
-        userId: currentUser.id,
-        restaurantId
-      };
+      const newRating =
+        score === 0
+          ? null
+          : {
+              id: `temp-${ratingType.toLowerCase()}`,
+              score,
+              ratingType,
+              availability: availability[ratingType],
+              userId: currentUser.id,
+              restaurantId,
+            };
 
-      setRatings(prev => ({
+      setRatings((prev) => ({
         ...prev,
-        [ratingType]: newRating
+        [ratingType]: newRating,
       }));
 
-      // Call the parent update function
       if (onRatingUpdate) {
         const vegScore = ratingType === 'VEG' ? score : ratings.VEG?.score || null;
         const nonVegScore = ratingType === 'NON_VEG' ? score : ratings.NON_VEG?.score || null;
-        const vegAvailability = ratingType === 'VEG' ? availability.VEG : (ratings.VEG ? 'AVAILABLE' : null);
-        const nonVegAvailability = ratingType === 'NON_VEG' ? availability.NON_VEG : (ratings.NON_VEG ? 'AVAILABLE' : null);
+        const vegAvailability =
+          ratingType === 'VEG' ? availability.VEG : ratings.VEG ? 'AVAILABLE' : null;
+        const nonVegAvailability =
+          ratingType === 'NON_VEG' ? availability.NON_VEG : ratings.NON_VEG ? 'AVAILABLE' : null;
         onRatingUpdate(restaurantId, vegScore, nonVegScore, vegAvailability, nonVegAvailability);
       }
 
@@ -176,167 +187,165 @@ export default function RestaurantRatingModal({
     }
   };
 
-  const handleAvailabilityChange = (ratingType: RatingType, newAvailability: 'AVAILABLE' | 'NOT_AVAILABLE') => {
-    setAvailability(prev => ({
+  const handleAvailabilityChange = (
+    ratingType: RatingType,
+    newAvailability: 'AVAILABLE' | 'NOT_AVAILABLE'
+  ) => {
+    setAvailability((prev) => ({
       ...prev,
-      [ratingType]: newAvailability
+      [ratingType]: newAvailability,
     }));
 
-    // If setting to NOT_AVAILABLE, remove the rating
     if (newAvailability === 'NOT_AVAILABLE' && ratings[ratingType]) {
       handleRatingSubmit(ratingType, 0);
     }
   };
 
   return (
-    <div 
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 modal-backdrop"
+    <div
+      className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-50 p-4 modal-backdrop"
       data-modal-backdrop="true"
     >
-      <div 
+      <div
         ref={modalContentRef}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-lg max-h-[85vh] animate-fade-in-up"
+        className="bg-[#13131c] border border-white/[0.1] rounded-2xl shadow-2xl w-full max-w-lg max-h-[88vh] flex flex-col animate-fade-in-up overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center p-4 border-b bg-gray-50 rounded-t-lg">
-          <h2 className="text-lg font-semibold text-gray-800">Rate Restaurant</h2>
+        <div className="flex justify-between items-center p-5 border-b border-white/[0.08] bg-white/[0.02]">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-400 font-semibold">
+              Taste Grade
+            </p>
+            <h2 className="font-display text-2xl text-zinc-50 mt-0.5">{restaurantName}</h2>
+          </div>
           <button
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
+            className="p-2 rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
             title="Close"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="p-4 space-y-6 max-h-[calc(85vh-8rem)] overflow-y-auto">
-          <div className="text-center">
-            <h3 className="text-xl font-semibold text-gray-900">{restaurantName}</h3>
-            <p className="text-sm text-gray-600 mt-1">Rate the vegetarian and non-vegetarian options</p>
-          </div>
-
-          {/* Vegetarian Rating Section */}
-          <div className="border rounded-lg p-4 bg-green-50">
-            <div className="flex items-center gap-2 mb-3">
-              <Leaf className="text-green-600" size={20} />
-              <h4 className="font-semibold text-green-800">Vegetarian Options</h4>
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex gap-2">
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    name="veg-availability"
-                    checked={availability.VEG === 'AVAILABLE'}
-                    onChange={() => handleAvailabilityChange('VEG', 'AVAILABLE')}
-                    className="mr-1"
-                  />
-                  Available
-                </label>
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    name="veg-availability"
-                    checked={availability.VEG === 'NOT_AVAILABLE'}
-                    onChange={() => handleAvailabilityChange('VEG', 'NOT_AVAILABLE')}
-                    className="mr-1"
-                  />
-                  Not Available
-                </label>
+        <div className="p-5 space-y-4 overflow-y-auto flex-1">
+          {/* Veg Section */}
+          <div className="rounded-2xl p-4 bg-emerald-500/[0.06] border border-emerald-400/20 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Leaf className="text-emerald-400" size={18} />
+                <h4 className="font-semibold text-sm text-emerald-200">Vegetarian</h4>
               </div>
 
-              {availability.VEG === 'AVAILABLE' && (
-                <CustomRatingInput
-                  initialScore={ratings.VEG?.score || 0}
-                  onRatingSubmit={(score) => handleRatingSubmit('VEG', score)}
-                  disabled={!currentUser}
-                />
-              )}
-
-              {availability.VEG === 'NOT_AVAILABLE' && (
-                <div className="text-sm text-gray-600 italic">
-                  Vegetarian options not available at this restaurant
-                </div>
-              )}
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/[0.07] text-xs">
+                <button
+                  type="button"
+                  onClick={() => handleAvailabilityChange('VEG', 'AVAILABLE')}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                    availability.VEG === 'AVAILABLE'
+                      ? 'bg-emerald-500 text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Available
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAvailabilityChange('VEG', 'NOT_AVAILABLE')}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                    availability.VEG === 'NOT_AVAILABLE'
+                      ? 'bg-zinc-700 text-zinc-100'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  N/A
+                </button>
+              </div>
             </div>
+
+            {availability.VEG === 'AVAILABLE' ? (
+              <CustomRatingInput
+                initialScore={ratings.VEG?.score || 0}
+                onRatingSubmit={(score) => handleRatingSubmit('VEG', score)}
+                disabled={!currentUser}
+              />
+            ) : (
+              <p className="text-xs text-zinc-400 italic">
+                Marked as no vegetarian options available
+              </p>
+            )}
           </div>
 
-          {/* Non-Vegetarian Rating Section */}
+          {/* Non-Veg Section */}
           {!hideNonVeg && (
-          <div className="border rounded-lg p-4 bg-red-50">
-            <div className="flex items-center gap-2 mb-3">
-              <Utensils className="text-red-600" size={20} />
-              <h4 className="font-semibold text-red-800">Non-Vegetarian Options</h4>
-            </div>
+            <div className="rounded-2xl p-4 bg-rose-500/[0.06] border border-rose-400/20 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Utensils className="text-rose-400" size={18} />
+                  <h4 className="font-semibold text-sm text-rose-200">Non-Vegetarian</h4>
+                </div>
 
-            <div className="space-y-3">
-              <div className="flex gap-2">
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    name="nonveg-availability"
-                    checked={availability.NON_VEG === 'AVAILABLE'}
-                    onChange={() => handleAvailabilityChange('NON_VEG', 'AVAILABLE')}
-                    className="mr-1"
-                  />
-                  Available
-                </label>
-                <label className="flex items-center">
-                  <input
-                    type="radio"
-                    name="nonveg-availability"
-                    checked={availability.NON_VEG === 'NOT_AVAILABLE'}
-                    onChange={() => handleAvailabilityChange('NON_VEG', 'NOT_AVAILABLE')}
-                    className="mr-1"
-                  />
-                  Not Available
-                </label>
+                <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/[0.07] text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleAvailabilityChange('NON_VEG', 'AVAILABLE')}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                      availability.NON_VEG === 'AVAILABLE'
+                        ? 'bg-rose-500 text-white'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Available
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAvailabilityChange('NON_VEG', 'NOT_AVAILABLE')}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                      availability.NON_VEG === 'NOT_AVAILABLE'
+                        ? 'bg-zinc-700 text-zinc-100'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    N/A
+                  </button>
+                </div>
               </div>
 
-              {availability.NON_VEG === 'AVAILABLE' && (
+              {availability.NON_VEG === 'AVAILABLE' ? (
                 <CustomRatingInput
                   initialScore={ratings.NON_VEG?.score || 0}
                   onRatingSubmit={(score) => handleRatingSubmit('NON_VEG', score)}
                   disabled={!currentUser}
                 />
-              )}
-
-              {availability.NON_VEG === 'NOT_AVAILABLE' && (
-                <div className="text-sm text-gray-600 italic">
-                  Non-vegetarian options not available at this restaurant
-                </div>
+              ) : (
+                <p className="text-xs text-zinc-400 italic">
+                  Marked as no non-vegetarian options available
+                </p>
               )}
             </div>
-          </div>
           )}
 
-          {/* Current Ratings Display */}
+          {/* Summary Strip */}
           {(ratings.VEG || ratings.NON_VEG) && (
-            <div className="border-t pt-4">
-              <h5 className="font-medium text-gray-700 mb-2">Your Current Ratings:</h5>
-              <div className="flex gap-4 text-sm">
-                {ratings.VEG && availability.VEG === 'AVAILABLE' && (
-                  <div className="flex items-center gap-1">
-                    <Leaf className="text-green-600" size={14} />
-                    <span>Veg: {getRatingDisplay(ratings.VEG.score!)}</span>
-                  </div>
-                )}
-                {ratings.NON_VEG && availability.NON_VEG === 'AVAILABLE' && (
-                  <div className="flex items-center gap-1">
-                    <Utensils className="text-red-600" size={14} />
-                    <span>Non-Veg: {getRatingDisplay(ratings.NON_VEG.score!)}</span>
-                  </div>
-                )}
-              </div>
+            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/[0.07] text-xs">
+              <span className="text-zinc-500">Saved:</span>
+              {ratings.VEG && availability.VEG === 'AVAILABLE' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-mono-num font-bold">
+                  <Leaf size={12} /> Veg {getRatingDisplay(ratings.VEG.score!)}
+                </span>
+              )}
+              {ratings.NON_VEG && availability.NON_VEG === 'AVAILABLE' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-400/30 font-mono-num font-bold">
+                  <Utensils size={12} /> Non-Veg {getRatingDisplay(ratings.NON_VEG.score!)}
+                </span>
+              )}
             </div>
           )}
         </div>
 
-        <div className="p-4 border-t bg-gray-50 rounded-b-lg">
+        <div className="p-4 border-t border-white/[0.08] bg-white/[0.02]">
           <button
             onClick={onClose}
-            className="w-full px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
+            className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/[0.08] hover:bg-white/[0.14] text-zinc-100 transition-colors cursor-pointer"
           >
             Done
           </button>
