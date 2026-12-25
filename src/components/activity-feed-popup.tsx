@@ -224,8 +224,8 @@ export default function ActivityFeedPopup({ isOpen, onClose }: ActivityFeedPopup
                       <Image
                         src={activity.user.image}
                         alt={activity.user.name || 'User'}
-                        width={32}
-                        height={32}
+                        width={36}
+                        height={36}
                         className="rounded-full"
                       />
                     ) : (

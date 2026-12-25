@@ -89,7 +89,8 @@ export default function UserSwitcher({ refreshTimestamp, onUserChange }: UserSwi
       </select>
       {currentUser && (
         <p className="text-xs text-zinc-500">
-          Viewing app data as <span className="font-semibold text-amber-300">{currentUser.name}</span>.
+          Viewing app data as{' '}
+          <span className="font-semibold text-amber-300">{currentUser.name}</span>.
         </p>
       )}
     </div>

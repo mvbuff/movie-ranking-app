@@ -5,6 +5,7 @@ import { X, MessageSquare, Trash2, ThumbsUp, Leaf, Utensils } from 'lucide-react
 import { getRatingDisplay } from '@/lib/rating-system';
 import { useToast } from '@/context/toast-context';
 import { useClickOutside } from '@/hooks/useClickOutside';
+import DeliveryMarkupBanner from '@/components/delivery-markup-banner';
 
 interface UserRestaurantReviewRating {
   userId: string;
@@ -336,6 +337,8 @@ export default function RestaurantReviewsModal({
             <X size={20} />
           </button>
         </div>
+
+        <DeliveryMarkupBanner restaurantId={restaurantId} />
 
         <div className="p-5 overflow-y-auto flex-1">
           {loading ? (
