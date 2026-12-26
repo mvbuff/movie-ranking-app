@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Clapperboard, ArrowLeft, LogIn } from 'lucide-react';
 
 export default function LoginPage() {
-  const [name, setName] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -18,12 +18,16 @@ export default function LoginPage() {
 
     const result = await signIn('credentials', {
       redirect: false,
-      name,
+      name: identifier.trim(),
       password,
     });
 
     if (result?.error) {
-      setError(result.error);
+      setError(
+        result.error === 'CredentialsSignin'
+          ? 'Invalid email/username or password.'
+          : result.error
+      );
       setSubmitting(false);
     } else if (result?.ok) {
       window.location.href = '/';
@@ -51,30 +55,39 @@ export default function LoginPage() {
               Welcome back to <span className="italic text-amber-300">PeerRank</span>
             </h1>
             <p className="text-xs text-zinc-400">
-              Sign in to rate movies, tune friend weights, and explore dining spots.
+              Sign in with your email or username to rate movies and dining spots.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="username" className="block text-xs font-medium text-zinc-400 mb-1.5">
-                Username
+              <label htmlFor="identifier" className="block text-xs font-medium text-zinc-400 mb-1.5">
+                Email or Username
               </label>
               <input
-                id="username"
+                id="identifier"
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 required
                 autoComplete="username"
-                placeholder="Enter your username"
+                placeholder="you@example.com or username"
                 className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/60 focus:ring-2 focus:ring-amber-400/15"
               />
             </div>
+
             <div>
-              <label htmlFor="password" className="block text-xs font-medium text-zinc-400 mb-1.5">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="password" className="block text-xs font-medium text-zinc-400">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <input
                 id="password"
                 type="password"

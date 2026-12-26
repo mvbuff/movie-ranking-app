@@ -6,6 +6,7 @@ import { Clapperboard, ArrowLeft, UserPlus, CheckCircle2 } from 'lucide-react';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -13,8 +14,13 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !password.trim()) {
-      setError('Username and password are required.');
+    if (!name.trim() || !email.trim() || !password.trim()) {
+      setError('Username, email, and password are required.');
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
       return;
     }
 
@@ -25,7 +31,11 @@ export default function RegisterPage() {
       const response = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, password }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        }),
       });
       const data = await response.json();
 
@@ -54,7 +64,9 @@ export default function RegisterPage() {
           </div>
           <h1 className="font-display text-3xl text-zinc-50">Registration Submitted</h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Your account has been created and is pending approval from an administrator.
+            Your account has been created and is pending approval from an administrator. Once
+            approved, you can sign in with <span className="text-zinc-200">{email}</span> or{' '}
+            <span className="text-zinc-200">{name}</span>.
           </p>
           <Link
             href="/login"
@@ -93,7 +105,7 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="username" className="block text-xs font-medium text-zinc-400 mb-1.5">
-                Username
+                Display Name / Username
               </label>
               <input
                 id="username"
@@ -101,10 +113,31 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                placeholder="Choose a display name"
+                autoComplete="username"
+                placeholder="How friends see you (e.g. Alex)"
                 className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/60 focus:ring-2 focus:ring-amber-400/15"
               />
             </div>
+
+            <div>
+              <label htmlFor="email" className="block text-xs font-medium text-zinc-400 mb-1.5">
+                Email Address
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/60 focus:ring-2 focus:ring-amber-400/15"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Used to sign in and send password reset links if needed.
+              </p>
+            </div>
+
             <div>
               <label htmlFor="password" className="block text-xs font-medium text-zinc-400 mb-1.5">
                 Password
@@ -115,7 +148,9 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                placeholder="Create a password"
+                minLength={6}
+                autoComplete="new-password"
+                placeholder="At least 6 characters"
                 className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-black/45 border border-white/[0.1] placeholder:text-zinc-600 focus:outline-none focus:border-amber-400/60 focus:ring-2 focus:ring-amber-400/15"
               />
             </div>

@@ -35,8 +35,8 @@ export default withAuth(
 );
 
 export const config = {
-  // Exclude API routes, auth pages, Next static/image assets, and PWA manifest/SW/icons
+  // Exclude API routes, auth/reset pages, Next static/image assets, and PWA manifest/SW/icons
   matcher: [
-    '/((?!api|login|register|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons/|.*\\.png$|.*\\.svg$).*)',
+    '/((?!api|login|register|forgot-password|reset-password|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons/|.*\\.png$|.*\\.svg$).*)',
   ],
 };

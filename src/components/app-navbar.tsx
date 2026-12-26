@@ -20,6 +20,7 @@ import {
   UserPlus,
   ChevronDown,
   Download,
+  Mail,
 } from 'lucide-react';
 
 interface AppNavbarProps {
@@ -32,7 +33,7 @@ export default function AppNavbar({
   onOpenContributions,
 }: AppNavbarProps) {
   const pathname = usePathname();
-  const { status } = useSession();
+  const { data: session, status } = useSession();
   const { currentUser, isAdmin } = useUser();
   const { canInstall, promptInstall } = usePwaInstall();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -185,6 +186,21 @@ export default function AppNavbar({
                           Admin Panel
                         </Link>
                       )}
+                      <Link
+                        href="/account/settings"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center justify-between gap-2 px-4 py-2 text-sm text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition-colors"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Mail size={15} className="text-zinc-400" />
+                          Email & Account
+                        </span>
+                        {!session?.user?.email && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                            Add
+                          </span>
+                        )}
+                      </Link>
                       <Link
                         href="/account/change-password"
                         onClick={() => setMenuOpen(false)}
