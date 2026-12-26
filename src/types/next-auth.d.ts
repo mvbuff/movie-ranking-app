@@ -6,14 +6,12 @@ declare module "next-auth" {
       id: string;
       role: string;
       passwordResetRequired: boolean;
-      email?: string | null;
     } & DefaultSession["user"];
   }
 
   interface User extends DefaultUser {
     role: string;
     passwordResetRequired: boolean;
-    email?: string | null;
   }
 }
 
@@ -22,6 +20,5 @@ declare module "next-auth/jwt" {
     id: string;
     role: string;
     passwordResetRequired: boolean;
-    email?: string | null;
   }
-}
+} 

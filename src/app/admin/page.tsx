@@ -232,26 +232,6 @@ export default function AdminPage() {
     }
   };
 
-  const handleEditEmail = async (user: User) => {
-    const nextEmail = window.prompt(
-      `Enter email address for ${user.name} (leave empty to clear):`,
-      user.email || ''
-    );
-    if (nextEmail === null) return;
-
-    const response = await fetch('/api/admin/users', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: user.id, email: nextEmail.trim() }),
-    });
-    const data = await response.json();
-    if (response.ok) {
-      fetchUsers();
-    } else {
-      alert(data.error || 'Failed to update email');
-    }
-  };
-
   const handleBackfillImages = async (dryRun = false) => {
     if (
       !dryRun &&
@@ -356,7 +336,6 @@ export default function AdminPage() {
                 <thead className="bg-white/[0.02] text-xs uppercase tracking-wider text-zinc-400">
                   <tr>
                     <th className="px-5 py-3.5 text-left font-semibold">Name</th>
-                    <th className="px-5 py-3.5 text-left font-semibold">Email</th>
                     <th className="px-5 py-3.5 text-left font-semibold">Status</th>
                     <th className="px-5 py-3.5 text-left font-semibold">Registered</th>
                     <th className="px-5 py-3.5 text-right font-semibold">Actions</th>
@@ -366,13 +345,6 @@ export default function AdminPage() {
                   {users.map((user) => (
                     <tr key={user.id} className="hover:bg-white/[0.03]">
                       <td className="px-5 py-3.5 font-medium text-zinc-100">{user.name}</td>
-                      <td className="px-5 py-3.5 text-xs text-zinc-400">
-                        {user.email ? (
-                          <span className="text-zinc-300">{user.email}</span>
-                        ) : (
-                          <span className="text-zinc-600 italic">Not set</span>
-                        )}
-                      </td>
                       <td className="px-5 py-3.5">
                         <span
                           className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
@@ -396,12 +368,6 @@ export default function AdminPage() {
                             Approve
                           </button>
                         )}
-                        <button
-                          onClick={() => handleEditEmail(user)}
-                          className="text-sky-300 hover:text-sky-200 cursor-pointer"
-                        >
-                          {user.email ? 'Edit Email' : 'Add Email'}
-                        </button>
                         <button
                           onClick={() => handleResetPassword(user.id)}
                           className="text-amber-300 hover:text-amber-200 cursor-pointer"

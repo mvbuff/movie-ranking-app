@@ -74,7 +74,6 @@ model User {
   // Eatlist relation (optional)
   restaurantEatlists  RestaurantEatlist[]
   forumPostLikes     ForumPostLike[]
-  passwordResetTokens PasswordResetToken[]
 }
 
 enum Category {
@@ -441,17 +440,4 @@ model RestaurantEatlist {
   restaurantId String
 
   @@unique([userId, restaurantId])
-}
-
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-
-  @@index([userId])
-  @@index([expiresAt])
 }
