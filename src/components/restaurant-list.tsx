@@ -357,13 +357,37 @@ export default function RestaurantList({
       }
     }
 
+    const mapsUrl =
+      restaurant.googleMapsUrl?.trim() ||
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        [restaurant.name, restaurant.address || restaurant.location].filter(Boolean).join(', ')
+      )}`;
+
+    message += `\n\n${mapsUrl}`;
     message += `\n\n--shared via https://peer-movie-rating-app.vercel.app/food`;
 
     try {
       await navigator.clipboard.writeText(message);
       showToast('Copied restaurant details to clipboard!', 'success');
     } catch {
-      showToast('Failed to copy to clipboard. Please try again.', 'error');
+      try {
+        const textArea = document.createElement('textarea');
+        textArea.value = message;
+        textArea.style.position = 'fixed';
+        textArea.style.opacity = '0';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textArea);
+        if (ok) {
+          showToast('Copied restaurant details to clipboard!', 'success');
+        } else {
+          showToast('Failed to copy to clipboard. Please try again.', 'error');
+        }
+      } catch {
+        showToast('Failed to copy to clipboard. Please try again.', 'error');
+      }
     }
   };
 
